@@ -12,7 +12,7 @@ model:
   model_name: "ssdlite_mobilenetv3small_pt"
   width_mult: 1.0
   pretrained: True
-  pretrained_dataset : voc
+  pretrained_dataset_name : voc
   input_shape: [3, 300, 300]
   num_classes: 20
   
@@ -77,15 +77,15 @@ postprocessing: #
   
 # ---------------- quantization Configuration ---------------- #
 quantization:
-  quantizer: Onnx_quantizer
+  quantizer: onnx_quantizer
+  target_opset: 21
+  granularity: per_channel #per_channel
   quantization_type: PTQ
-  quantization_input_type: uint8
-  quantization_output_type: float
   export_dir: quantized_models
   
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

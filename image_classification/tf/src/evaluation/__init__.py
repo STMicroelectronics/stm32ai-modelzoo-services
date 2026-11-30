@@ -9,3 +9,4 @@
 from .keras_evaluator import KerasModelEvaluator
 from .onnx_evaluator import ONNXModelEvaluator
 from .tflite_evaluator import TFLiteQuantizedModelEvaluator
+from .autodnn_evaluator import AutoDNNModelEvaluator

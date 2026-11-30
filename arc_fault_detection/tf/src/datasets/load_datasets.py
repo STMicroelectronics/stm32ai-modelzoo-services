@@ -36,6 +36,7 @@ def load_afd_test_bench(cfg: DictConfig = None) -> Dict:
     """
 
     mode = cfg.operation_mode
+    # Paths and splits unused by the current mode are already cleared by parse_config.py.
     training_path=cfg.dataset.training_path
     validation_path=cfg.dataset.validation_path
     test_path=cfg.dataset.test_path
@@ -43,50 +44,7 @@ def load_afd_test_bench(cfg: DictConfig = None) -> Dict:
     prediction_path=cfg.dataset.prediction_path
     validation_split=cfg.dataset.validation_split
     test_split=cfg.dataset.test_split
-    quantization_split = getattr(cfg.dataset, "quantization_split", None)
-    quantization_split = 1.0 if quantization_split is None else quantization_split
-    print(f"[INFO] : quantization_split {quantization_split}, {mode} mode with the following paths: \n")
-    # Adjust paths based on operation mode to avoid loading unnecessary datasets
-    if mode == 'benchmarking':
-        training_path = None
-        validation_path = None
-        test_path = None
-        quantization_path = None
-        prediction_path = None
-    elif mode == 'prediction':
-         if not cfg.preprocessing.normalization:
-                training_path = None
-         validation_path = None
-         validation_split = 0.0
-         test_path = None
-         test_split = 0.0
-         quantization_path = None
-    elif mode == 'evaluation':
-         if not cfg.preprocessing.normalization:
-                training_path = None
-         validation_path = None
-         validation_split = 0.0
-         quantization_path = None
-         prediction_path = None
-    elif mode in ['chain_eqe', 'chain_eqeb']:
-         if not cfg.preprocessing.normalization and quantization_path:
-                training_path = None
-         validation_path = None
-         validation_split = 0.0
-         prediction_path = None
-    elif mode in ['quantization', 'chain_qb']:
-        if not cfg.preprocessing.normalization and quantization_path:
-                training_path = None
-        validation_path = None
-        validation_split = 0.0
-        test_path = None
-        test_split = 0.0
-        prediction_path = None
-    elif mode in ['training', 'chain_tb']:
-        quantization_path = None
-        prediction_path = None
-    else: 
-        prediction_path = None
+    quantization_split=cfg.dataset.quantization_split
 
     # Set default batch size        
     batch_size = 32

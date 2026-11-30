@@ -6,14 +6,15 @@ general:
   gpu_memory_limit: 5
   display_figures: True 
 
-
 operation_mode: quantization 
 #choices=['training' , 'evaluation', 'prediction', 'deployment', 'quantization', 'benchmarking',
 #        'chain_tqeb','chain_tqe',' chain_eqe','chain_qb','chain_eqeb','chain_qd ']
 
 model: 
-  model_path: ../../stm32ai-modelzoo/audio_event_detection/yamnet/ST_pretrainedmodel_public_dataset/esc10/yamnet_e1024_64x96_tl/yamnet_e1024_64x96_tl_float.onnx
-    # Change this path to the model you wish to use
+  model_name: yamnet_e1024
+  input_shape: (64, 96, 1)
+  pretrained: True
+
 dataset:
   dataset_name: esc10
   class_names: ['dog', 'chainsaw', 'crackling_fire', 'helicopter', 'rain', 'crying_baby', 'clock_tick', 'sneezing', 'rooster', 'sea_waves']
@@ -22,7 +23,6 @@ dataset:
   quantization_csv_path: ./datasets/ESC-50/meta/esc50.csv
   quantization_split:  # Optional
 
-  multi_label: False 
   use_garbage_class: False 
   n_samples_per_garbage_class: 2
   seed: 120 # Optional, there is a default seed
@@ -70,10 +70,9 @@ quantization:
     op_types_to_quantize: ["Conv", "Relu", "Squeeze", "GlobalAveragePool", "Gemm", "Transpose"] #All except softmax to preserve float output. Transpose probably unnecessary.
   export_dir: quantized_models
 
-
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

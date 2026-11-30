@@ -42,10 +42,15 @@ class HMTrainingModel(tf.keras.Model):
         network_stride (int) :
             Stride of the network used by the loss/metrics to map between
             image space and heatmap space.
+        flip_indices (list[int]) :
+            Permutation of the keypoints applied by the `random_flip` data
+            augmentation (left/right keypoints exchange). If None, the known
+            presets for 17 and 13 keypoints are used.
     """
 
     def __init__(self, model: tf.keras.Model, hm_loss: callable, hm_metrics: list[callable], 
-                 data_augmentation_cfg: dict = None, pixels_range: tuple = None, network_stride: int = None):
+                 data_augmentation_cfg: dict = None, pixels_range: tuple = None, network_stride: int = None,
+                 flip_indices: list = None):
             
         super(HMTrainingModel, self).__init__()
 
@@ -61,6 +66,7 @@ class HMTrainingModel(tf.keras.Model):
         self.data_augmentation_cfg = data_augmentation_cfg
         self.pixels_range = pixels_range
         self.network_stride = network_stride
+        self.flip_indices = flip_indices
         self.model = model
 
         if self.data_augmentation_cfg is not None:
@@ -87,7 +93,8 @@ class HMTrainingModel(tf.keras.Model):
         current_im_shape = tf.cast(images.shape[1:3], dtype=tf.int64)
 
         if self.data_augmentation_cfg is not None:
-            images, y_true = data_augmentation(images, y_true, self.data_augmentation_cfg, self.pixels_range, self.current_res)
+            images, y_true = data_augmentation(images, y_true, self.data_augmentation_cfg, self.pixels_range, self.current_res,
+                                               flip_indices=self.flip_indices)
             if 'random_periodic_resizing' in self.data_augmentation_cfg:
                 current_im_shape = self.current_res
             

@@ -1,26 +1,10 @@
 # Re-Identification (ReID) STM32 model zoo
 
+Re-Identification matches individuals across different camera views or time frames by comparing feature embeddings, enabling applications such as person tracking and access monitoring on STM32 devices.
 
-## Directory components:
-* [datasets](docs/README_DATASETS.md) placeholder for the image re-identification datasets.
-* [docs](docs/) contains all readmes and documentation specific to the image re-identification use case.
-* [src](docs/README_OVERVIEW.md) contains tools to train, evaluate, benchmark, quantize and deploy your model on your STM32 target.
+## Operation modes
 
-## Quick & easy examples:
-The `operation_mode` top-level attribute specifies the operations or the service you want to execute. This may be single operation or a set of chained operations.
-
-You can refer to readme links below that provide typical examples of operation modes, and tutorials on specific services:
-
-- [training, chain_tqe (train + quantize + evaluate), chain_tqeb](docs/README_TRAINING.md)
-- [quantization, chain_eqe, chain_qb](docs/README_QUANTIZATION.md)
-- [evaluation, chain_eqeb](docs/README_EVALUATION.md)
-- [benchmarking](docs/README_BENCHMARKING.md)
-- [prediction](docs/README_PREDICTION.md)
-- [deployment, chain_qd on STM32N6](docs/README_DEPLOYMENT_STM32N6.md)
-
-All .yaml configuration examples are located in [config_file_examples](./config_file_examples/) folder.
-
-The different values of the `operation_mode` attribute and the corresponding operations are described in the table below. In the names of the chain modes, 't' stands for training, 'e' for evaluation, 'q' for quantization, 'b' for benchmark and 'd' for deployment on an STM32 board.
+The `operation_mode` attribute defines the service you want to run for this use case. Each mode targets a specific stage of the model development workflow, from training to deployment on an STM32 board. Chain modes combine multiple stages in a single run; in their names, `t` = training, `e` = evaluation, `q` = quantization, `b` = benchmark, `d` = deployment.
 
 | operation_mode attribute | Operations |
 |:-------------------------|:-----------|
@@ -39,11 +23,17 @@ The different values of the `operation_mode` attribute and the corresponding ope
 
 There is no model_type on the ReID use case, but [here](https://github.com/STMicroelectronics/stm32ai-modelzoo/blob/master/re-identification/README.md) can be found the list of the available models.
 
-## You don't know where to start? You feel lost?
-Don't forget to follow our tuto below for a quick ramp up : 
-* [How can I define and train my own model?](docs/tuto/how_to_define_and_train_my_own_model.md)
-* [How can I fine tune a pretrained model on my own dataset?](docs/tuto/how_to_finetune_a_model_zoo_model_on_my_own_dataset.md)
-* [How can I check the accuracy after quantization of my model?](docs/tuto/how_to_compare_the_performance_after_quantization_of_my_model.md)
-* [How can I evaluate my model on STM32N6 target?](docs/tuto/how_to_evaluate_my_model_on_stm32n6_target.md)
-
 Remember that minimalistic yaml files are available [here](./config_file_examples/) to play with specific services, and that all pre-trained models in the [STM32 model zoo](https://github.com/STMicroelectronics/stm32ai-modelzoo/) are provided with their configuration .yaml file used to generate them. These are very good starting points to start playing with!
+
+```{toctree}
+:maxdepth: 1
+
+Training <re_identification/training>
+Evaluation <re_identification/evaluation>
+Quantization <re_identification/quantization>
+Prediction <re_identification/prediction>
+Benchmarking <re_identification/benchmarking>
+Deployment <re_identification/deployment>
+Models <re_identification/models>
+Datasets <re_identification/datasets>
+```

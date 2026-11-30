@@ -1,13 +1,17 @@
-model:
-  model_type: deeplab
-  model_path: ../../stm32ai-modelzoo/semantic_segmentation/deeplabv3/ST_pretrainedmodel_public_dataset/person_coco_2017_pascal_voc_2012/st_deeplabv3_mnv2_a050_s16_asppv2_416/st_deeplabv3_mnv2_a050_s16_asppv2_416_qdq_int8.onnx
-
 operation_mode: prediction
 
+model:
+   model_type: deeplab
+   model_name: st_deeplabv3_mnv2_a050_s16_asppv2
+   input_shape: (3, 256, 256)
+   model_precision: w8a8_ptq
+
 dataset:
-   dataset_name: person_coco_2017_pascal_voc_2012
+   dataset_name: coco_voc
+   dataset_subsetname: person
    class_names: ["background", "person"]
    prediction_path: ./datasets/person_COCO2017_VOC2012/pred_images
+
 preprocessing:
    rescaling:
       scale: 1/127.5
@@ -18,7 +22,7 @@ preprocessing:
    color_mode: rgb
 
 prediction:
-   profile: profile_O3
+   profile: default
    input_type: uint8     # int8 / uint8 / float32
    output_type: int8     # int8 / uint8 / float32
    input_chpos: chlast   # chlast / chfirst
@@ -27,11 +31,11 @@ prediction:
 
 tools:
    stedgeai:
-      path_to_stedgeai: C:/ST/STEdgeAI/4.0/Utilities/windows/stedgeai.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -1,14 +1,14 @@
-operation_mode: prediction
-
 general:
   display_figures: False
-  
+
+operation_mode: prediction
+
 model: 
   framework: 'torch'
   model_name: 'mobilenetv2_w035_pt' 
   pretrained: True
-  pretrained_dataset: "imagenet"
   input_shape: [3, 224, 224]
+  model_precision: float32
 
 dataset:
   dataset_name: "imagenet" # options "flowers102", "food101", "imagenet"
@@ -35,8 +35,8 @@ preprocessing:
     std: [0.229, 0.224, 0.225] # Divides each channel after mean subtraction
 
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

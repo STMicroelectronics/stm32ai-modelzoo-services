@@ -8,23 +8,25 @@ general:
 operation_mode: benchmarking
 
 model:
-  model_name: STFTTCNN # For training
-  state_dict_path: # For training and evaluating torch models
-  model_path: ../../stm32ai-modelzoo/speech_enhancement/stft_tcnn/ST_pretrainedmodel_public_dataset/valentini/stft_tcnn_medium_sigmoid_257x40_qdq_int8.onnx # For quantization, evaluation, benchmarking and deployment only
+  model_name: stft_tcnn_medium_sigmoid # Pretrained model, downloaded if model_path is not set
+  # model_path: # Your own quantized .onnx model with a static input shape. Overrides the pretrained model
+  input_shape: (1,257,40) # Pretrained model input shape: (1,257) dynamic or (1,257,40) static sequence length
+  pretrained_dataset_name: valentini # Dataset the pretrained model was trained on. Defaults to dataset.dataset_name
+  model_precision: w8a8_ptq # w8a8_ptq or float32
 
 tools:
   stedgeai:
     optimization: balanced
     on_cloud: True
-    path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-  path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking:
   board: STM32N6570-DK
 
 mlflow:
-  uri: ./pt/src/experiment_outputs/mlruns
+  uri: ./experiment_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiment_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiment_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -13,7 +13,8 @@ import re
 from hydra.core.hydra_config import HydraConfig
 from common.utils import postprocess_config_dict, check_attributes, check_config_attributes, parse_tools_section, \
                       parse_benchmarking_section, parse_mlflow_section, parse_top_level, parse_general_section, get_class_names_from_file, \
-                      parse_training_section, parse_deployment_section, parse_prediction_section, check_hardware_type, parse_model_section
+                      parse_training_section, parse_deployment_section, parse_prediction_section, check_hardware_type, parse_model_section, \
+                      set_full_dataset_name
 
 from omegaconf import OmegaConf, DictConfig
 from munch import DefaultMunch
@@ -62,7 +63,7 @@ def _check_dataset_paths_and_contents(cfg, mode: str = None, mode_groups: DictCo
 def _parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictConfig = None) -> None:
     # cfg: dictionary containing the 'dataset' section of the configuration file
 
-    legal = ["dataset_name", "class_names", "classes_file_path", "training_path", "validation_path", "validation_split", "test_path",
+    legal = ["dataset_name", "dataset_subsetname", "class_names", "classes_file_path", "training_path", "validation_path", "validation_split", "test_path",
              "seed"] #"quantization_path", "quantization_split", "check_image_files",
 
     required = []
@@ -224,8 +225,18 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     cfg.use_case="hand_posture"
     # Model section parsing
     if cfg.model:
-        legal = ["framework", "model_path", "model_name", "input_shape"]
+        legal = ["framework", "model_path", "model_name", "input_shape", "pretrained_dataset_name", "model_precision"]
         parse_model_section(cfg.model, cfg.operation_mode, mode_groups, legal=legal, required=[])
+        mode = cfg.operation_mode
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "float32"
+        set_full_dataset_name(cfg)
+
     # General section parsing
     if not cfg.general:
         cfg.general = DefaultMunch.fromDict({"project_name": "<unnamed>"})

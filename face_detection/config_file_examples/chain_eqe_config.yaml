@@ -4,11 +4,13 @@ general:
 operation_mode: chain_eqe
 
 model:
-  model_path: ../../stm32ai-modelzoo/face_detection/yunet/Public_pretrainedmodel_public_dataset/widerface/yunetn_320/yunetn_320.onnx
   model_type: yunet
+  model_name: yunetn
+  input_shape: (3, 320, 320)
 
 dataset:
-  class_names: [person]
+  dataset_name: widerface
+  class_names: [face]
   test_path: /local/data/od_wider_face/test
   quantization_path: /local/data/od_wider_face/test
   quantization_split: 0.01
@@ -23,10 +25,8 @@ preprocessing:
 quantization:
   quantizer: onnx_quantizer
   target_opset: 17
-  granularity: per_channel #per_channel
+  granularity: per_channel
   quantization_type: PTQ
-  quantization_input_type: float 
-  quantization_output_type: float
   export_dir: quantized_models
   
 postprocessing:
@@ -37,8 +37,8 @@ postprocessing:
   max_detection_boxes: 100
   
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

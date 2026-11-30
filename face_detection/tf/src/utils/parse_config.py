@@ -18,7 +18,7 @@ from hydra.core.hydra_config import HydraConfig
 from common.utils import postprocess_config_dict, check_config_attributes, parse_tools_section, parse_benchmarking_section, \
                       parse_mlflow_section, parse_top_level, parse_general_section, parse_quantization_section, \
                      parse_prediction_section, parse_deployment_section, check_hardware_type, \
-                      parse_evaluation_section, get_class_names_from_file, check_attributes, parse_model_section
+                      parse_evaluation_section, get_class_names_from_file, check_attributes, parse_model_section, set_full_dataset_name
 
 
 def parse_dataset_section(cfg: DictConfig, mode: str = None,
@@ -27,7 +27,7 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None,
 
     # cfg: dictionary containing the 'dataset' section of the configuration file
 
-    legal = ["dataset_name", "class_names", "classes_file_path", "training_path", "validation_path", 
+    legal = ["dataset_name", "dataset_subsetname", "class_names", "classes_file_path", "training_path", "validation_path", 
              "validation_split", "test_path", "quantization_path","prediction_path", "quantization_split", "seed"]
 
     required = []
@@ -175,12 +175,22 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
                     mode_choices=mode_choices,
                     legal=legal)
     print(f"[INFO] : Running `{cfg.operation_mode}` operation mode")
-    cfg.use_case = "object_detection"
+    cfg.use_case = "face_detection"
     if cfg.model:
         legal = ["framework", "model_path", "model_name", "pretrained", "input_shape",
-                 "depth_mul", "width_mul", "model_type"]
+                 "depth_mul", "width_mul", "model_type", "pretrained_dataset_name", "model_precision"]
         required=["model_type"]
         parse_model_section(cfg.model, mode=cfg.operation_mode, mode_groups=mode_groups, legal=legal, required=required)
+        mode = cfg.operation_mode
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "w8a8_ptq"
+        set_full_dataset_name(cfg)
+
     # General section parsing
     if not cfg.general:
         cfg.general = DefaultMunch.fromDict({})
@@ -200,8 +210,6 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     # Dataset section parsing
     if not cfg.dataset:
         cfg.dataset = DefaultMunch.fromDict({})
-    
-    
     parse_dataset_section(cfg.dataset,
                           mode=cfg.operation_mode,
                           mode_groups=mode_groups,
@@ -210,8 +218,6 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     # Preprocessing section parsing
     parse_preprocessing_section(cfg.preprocessing,
                                 mode=cfg.operation_mode)
-
-
 
     # Postprocessing section parsing
     # This section is always needed except for benchmarking.

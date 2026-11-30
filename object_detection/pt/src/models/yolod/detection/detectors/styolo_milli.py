@@ -16,7 +16,7 @@ from object_detection.pt.src.models.yolod.detection.heads.yolo_head import YOLOD
 from object_detection.pt.src.models.yolod.detection.necks.stresnet_pafpn import STResNetYOLOPAFPN
 from object_detection.pt.src.models.yolod.detection.backbones.stresnet_milli import STResNetMilli
 from object_detection.pt.src.models.yolod.detection.necks.stresnet_pafpn import STResNetYOLOPAFPN
-from object_detection.pt.src.models.checkpoints import CHECKPOINT_STORAGE_URL, model_checkpoints
+from object_detection.pt.wrappers.models.checkpoints import CHECKPOINT_STORAGE_URL_OD, MODEL_CHECKPOINTS
 from pathlib import Path 
 
 from object_detection.pt.src.models.yolod.yolod import YOLOD
@@ -45,7 +45,7 @@ class STYOLOMilli():
         self.backbone = STResNetMilli(out_features=out_features)
         
         # if cfg.model.pretrained : 
-        #     ckpt = torch.load(Path(CHECKPOINT_STORAGE_URL, model_checkpoints["st_resnetmilli_actrelu_pt_datasetimagenet_res224"]), weights_only=False, map_location=torch.device(cfg.device))
+        #     ckpt = torch.load(Path(CHECKPOINT_STORAGE_URL_OD, MODEL_CHECKPOINTS["st_resnetmilli_actrelu_pt_imagenet_3x224x224_float32"]), weights_only=False, map_location=torch.device(cfg.device))
         #     self.backbone.load_state_dict(ckpt['state_dict'], strict=False)
             
         self.neck = STResNetYOLOPAFPN(depth=depth, width=width, in_channels=in_channels, in_features=out_features, act=act, depthwise=depthwise)

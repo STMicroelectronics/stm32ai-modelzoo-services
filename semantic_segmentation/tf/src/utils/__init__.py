@@ -10,4 +10,4 @@ from .parse_config import parse_dataset_section, parse_preprocessing_section, pa
                           get_config
 from .models_mgt import ai_runner_invoke, get_loss, segmentation_loss, change_model_number_of_classes, change_model_input_shape
 from .gen_h_file import gen_h_user_file_n6
-from .utils import vis_segmentation, tf_segmentation_dataset_to_np_array, get_batch_data_and_masks
+from .utils import vis_segmentation, tf_segmentation_dataset_to_np_array, get_batch_data_and_masks, torch_segmentation_dataset_to_np_array

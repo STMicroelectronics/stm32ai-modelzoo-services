@@ -79,10 +79,17 @@ def _download_checkpoint(url: str) -> Path:
                 f.write(chunk)
 
     return dst
-
-def load_state_dict_partial(model, pretrained_dict):
+    
+def load_state_dict_partial(model, pretrained_dict, head_init_std=0.01):
     """
     Loads matching keys from pretrained_dict into model, ignoring mismatched layers.
+    Any skipped (freshly re-initialized) weight is rescaled to a small std and
+    its matching bias zeroed. Without this, a model's default classifier init
+    (e.g. pytorchcv's Linear heads, std ~0.14) can produce oversized logits at
+    step 0, pushing initial loss well above ln(num_classes). The resulting large,
+    noisy gradients flow back through the whole network and corrupt the
+    pretrained backbone within the first few steps, before the head has a
+    chance to converge - causing very slow/stalled fine-tuning convergence.
     """
     model_dict = model.state_dict()
     matched = {
@@ -90,16 +97,27 @@ def load_state_dict_partial(model, pretrained_dict):
         for k, v in pretrained_dict.items()
         if k in model_dict and v.shape == model_dict[k].shape
     }
-
+ 
     skipped = [k for k in pretrained_dict.keys() if k not in matched]
     model_dict.update(matched)
     model.load_state_dict(model_dict)
-
+    
+    # Re-initialize skipped layers with small std for weights and zero for biases
+    param_dict = dict(model.named_parameters())
+    for k in skipped:
+        p = param_dict.get(k)
+        if p is None:
+            continue
+        with torch.no_grad():
+            if p.dim() >= 2:
+                nn.init.normal_(p, mean=0.0, std=head_init_std)
+            else:
+                nn.init.zeros_(p)
+ 
     LOGGER.info(
         f"Loaded {len(matched)}/{len(model_dict)} layers from checkpoint. "
         f"Skipped {len(skipped)} layers."
     )
-
 
 def fuse_blocks(model: torch.nn.Module) -> nn.Module:
     model = copy.deepcopy(model)

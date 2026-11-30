@@ -2,24 +2,27 @@ general:
   project_name: neural_style_transfer
   gpu_memory_limit: 4
 
-model:
-  model_path:  ../../stm32ai-modelzoo/neural_style_transfer/xinet_picasso_muse/Public_pretrainedmodel_public_dataset/coco_2017_80_classes_picasso/xinet_a75_picasso_muse_160/xinet_a75_picasso_muse_160_nomp.tflite
-
 operation_mode: benchmarking
 
+model:
+  model_name: xinet_a75_noomp
+  input_shape: [160, 160, 3]
+  model_precision: w8a8_ptq # Only 'w8a8_ptq' is supported for this model (8-bit weights, 8-bit activations, post-training quantized)
+  pretrained_dataset_name: coco_picasso_muse
+  
 tools:
   stedgeai:
     optimization: balanced
     on_cloud: true
-    path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-  path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking:
   board: STM32N6570-DK #STM32MP257F-EV1
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -26,6 +26,7 @@ from pystoi import stoi
 from speech_enhancement.pt.src.metrics import si_snr, snr, SISNRLoss, SNRLoss
 from pathlib import Path
 
+
 class OutputHook(list):
     """ Hook to capture module outputs."""
     def __call__(self, module, input, output):
@@ -390,7 +391,7 @@ class MagSpecTrainer(BaseTrainer):
                     print(f"Attached output hook to layer {k} of type {type(named_modules[k])}")
 
     def _update_best_model(self, value, epoch):
-        '''Updates best metric and best model'''
+       
         if self.reference_metric in ["train_loss", "wave_mse"]:
             if value <= self.best_metric:
                 self.best_metric = value

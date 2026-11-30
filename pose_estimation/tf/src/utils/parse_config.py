@@ -19,7 +19,9 @@ from typing import Dict
 from common.utils import postprocess_config_dict, check_config_attributes, parse_tools_section, parse_benchmarking_section, \
                       parse_mlflow_section, parse_top_level, parse_general_section, parse_quantization_section, \
                       parse_training_section, parse_prediction_section, parse_deployment_section, check_hardware_type, \
-                      parse_evaluation_section, check_attributes, parse_model_section
+                      parse_evaluation_section, check_attributes, parse_model_section, set_full_dataset_name
+
+from .keypoints_schema import check_dataset_keypoint_schema, get_flip_indices
 
 
 def _parse_postprocessing_section(cfg: DictConfig) -> None:
@@ -33,10 +35,12 @@ def _parse_postprocessing_section(cfg: DictConfig) -> None:
     cfg.plot_metrics = cfg.plot_metrics if cfg.plot_metrics is not None else False
 
 
-def _parse_dataset_section(cfg: DictConfig, hardware_type:str, mode: str = None, mode_groups: DictConfig = None) -> None:
+def _parse_dataset_section(cfg: DictConfig, hardware_type:str, mode: str = None, mode_groups: DictConfig = None, 
+                           extended_evaluation_group: bool = False) -> None:
     # cfg: dictionary containing the 'dataset' section of the configuration file
-    legal = ["dataset_name", "keypoints", "keypoints_file_path", "training_path", "validation_path", "validation_split", "test_path",
-             "quantization_path", "quantization_split", "prediction_path", "seed", "class_names"]
+    legal = ["dataset_name", "dataset_subsetname", "keypoints", "keypoints_file_path", "training_path", "validation_path", "validation_split", "test_path",
+             "quantization_path", "quantization_split", "prediction_path", "seed", "class_names",
+             "keypoint_names", "flip_indices", "skeleton_connections", "oks_sigmas"]
 
     required = []
     one_or_more = []
@@ -48,8 +52,14 @@ def _parse_dataset_section(cfg: DictConfig, hardware_type:str, mode: str = None,
         required += ["keypoints", ]
     if mode in mode_groups.deployment and hardware_type == "MPU":
         required += ["keypoints_file_path"]
+    if extended_evaluation_group:
+        required += ["test_path", "keypoints", ]
+        one_or_more += ["training_path", "quantization_path", ]
     check_config_attributes(cfg, specs={"legal": legal, "all": required, "one_or_more": one_or_more},
                             section="dataset")
+
+    # Check the keypoint schema (number of keypoints, flip permutation, skeleton, OKS sigmas)
+    check_dataset_keypoint_schema(cfg)
 
     # Set default values of missing optional attributes
     if not cfg.dataset_name:
@@ -164,6 +174,30 @@ def _parse_data_augmentation_section(cfg: DictConfig) -> None:
     cfg.data_augmentation = data_aug
 
 
+def _check_flip_augmentation(cfg: DictConfig) -> None:
+    """
+    A flip mirrors the pose, so left/right keypoints must be exchanged. This is done with a permutation of
+    the keypoints that cannot be guessed from their number: it is taken from `dataset.flip_indices` or, if
+    absent, from the known presets (17 and 13 keypoints). Refuse to train with a flip and no permutation
+    rather than silently teaching wrong labels.
+    """
+    config = cfg.data_augmentation if cfg.data_augmentation else None
+    if not config or "random_flip" not in config:
+        return
+    flip_args = config["random_flip"]
+    flip_mode = flip_args.get("mode") if flip_args else None
+    if flip_mode not in ("horizontal", "vertical", "horizontal_and_vertical"):
+        return    # invalid modes are reported by the augmentation function
+    if get_flip_indices(cfg.dataset.keypoints, cfg.dataset.flip_indices) is None:
+        nb_kpts = cfg.dataset.keypoints
+        raise ValueError(f"\nThe `random_flip` data augmentation needs to know which keypoints are exchanged when the pose is "
+                         f"mirrored, and there is no known permutation for {nb_kpts} keypoints.\n"
+                         "Please set `flip_indices` in the 'dataset' section of your configuration file, e.g. "
+                         "`flip_indices: [0, 2, 1, 4, 3]` swaps keypoint 1 with 2 and 3 with 4 and keeps keypoint 0.\n"
+                         f"If your keypoints have no left/right counterparts, use the identity: [0, 1, ..., {nb_kpts - 1}].\n"
+                         "Alternatively, remove `random_flip` from the 'data_augmentation' section.")
+
+
 def get_config(config_data: DictConfig) -> DefaultMunch:
     """
     Converts the configuration data, performs some checks and reformats
@@ -207,8 +241,20 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     print(f"[INFO] : Running `{cfg.operation_mode}` operation mode")
     cfg.use_case = "pose_estimation"
     if cfg.model:
-        legal = ["framework", "model_path", "model_type", "model_name", "pretrained", "input_shape", "final_activation"]
+        legal = ["framework", "model_path", "model_type", "model_name", "pretrained", "input_shape", "final_activation", 
+                 "pretrained_dataset_name", "model_precision"]
         parse_model_section(cfg.model, mode=cfg.operation_mode, mode_groups=mode_groups, legal=legal, required=["model_type"])
+        mode = cfg.operation_mode
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "w8a8_ptq"
+        set_full_dataset_name(cfg)
+
+
     # General section parsing
     if not cfg.general:
         cfg.general = DefaultMunch.fromDict({})
@@ -226,13 +272,37 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     check_hardware_type(cfg,
                         mode_groups)
 
+    # Quantization section parsing
+    if cfg.operation_mode in mode_groups.quantization:
+        legal = ["quantizer", "quantization_type", "quantization_input_type", "quantization_output_type",
+                         "export_dir", "granularity", "target_opset", "optimize", "operating_mode",
+                         "onnx_quant_parameters", "onnx_extra_options", "iterative_quant_parameters", "calib_dataset_search_parameters"]
+        parse_quantization_section(cfg.quantization,
+                                   legal=legal)
+        if cfg.quantization.operating_mode == "calib_dataset_search":
+            search_params = cfg.quantization.calib_dataset_search_parameters
+            if search_params is None or \
+                search_params.created_dataset_path is None or \
+                search_params.flex_parameters is None:
+                raise ValueError(
+                    "cfg.quantization.operating_mode is 'calib_dataset_search' but "
+                    "'calib_dataset_search_parameters' is missing from the config. "
+                    "Please add a 'quantization.calib_dataset_search_parameters' section "
+                    "with 'created_dataset_path' and 'flex_parameters' to your yaml file."
+                )
+
     # Dataset section parsing
     if not cfg.dataset:
         cfg.dataset = DefaultMunch.fromDict({})
-    _parse_dataset_section(cfg.dataset, cfg.hardware_type,
-                          mode=cfg.operation_mode,
-                          mode_groups=mode_groups,)
-
+    
+    # in case operation_mode is 'quantization' and quantization operating_mode is one of 'full_auto' or 'calib_dataset_search', 
+    # evaluation set are required
+    if cfg.operation_mode == "quantization" and cfg.quantization:
+        extended_evaluation_group = True if 'full_auto' in cfg.quantization.operating_mode or 'calib_dataset_search' in cfg.quantization.operating_mode else False
+    else: extended_evaluation_group = False  
+    _parse_dataset_section(cfg=cfg.dataset, hardware_type=cfg.hardware_type, mode=cfg.operation_mode, mode_groups=mode_groups,
+                           extended_evaluation_group=extended_evaluation_group)
+    
     # Preprocessing section parsing
     _parse_preprocessing_section(cfg,
                                 mode=cfg.operation_mode)
@@ -241,6 +311,7 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     if cfg.operation_mode in mode_groups.training:
         if cfg.data_augmentation or cfg.custom_data_augmentation:
             _parse_data_augmentation_section(cfg)
+            _check_flip_augmentation(cfg)
         if cfg.model.framework == "tf":
             legal = ["batch_size", "epochs", "optimizer", "dropout", "frozen_layers",
                  "callbacks", "dryrun", 'trainer_name']
@@ -252,13 +323,6 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     #if cfg.operation_mode in (mode_groups.training + mode_groups.evaluation + mode_groups.quantization + mode_groups.deployment + mode_groups.prediction):
     if cfg.operation_mode in (mode_groups.prediction):
         _parse_postprocessing_section(cfg.postprocessing)
-
-    # Quantization section parsing
-    if cfg.operation_mode in mode_groups.quantization:
-        legal = ["quantizer", "quantization_type", "quantization_input_type", "quantization_output_type", "granularity",
-                 "export_dir", "optimize", "target_opset", "onnx_extra_options"]
-        parse_quantization_section(cfg.quantization,
-                                   legal=legal)
 
     # Evaluation section parsing
     if cfg.operation_mode in mode_groups.evaluation:

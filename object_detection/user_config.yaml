@@ -15,15 +15,16 @@ model:
   input_shape: (256,256,3)
 
 dataset:
-  format: tfs
+  format: darknet_yolo
+  exclude_unlabeled: true
   dataset_name: coco
+  dataset_subsetname: person
   class_names: [person]
-  train_images_path: /local/data/mini_od_person/tfs/train/images
-  train_annotations_path: /local/data/mini_od_person/tfs/train/annotations
+  train_images_path: /local/data/mini_od_person/train/images
+  train_annotations_path: /local/data/mini_od_person/train/annotations
   validation_split: 0.1
   prediction_path:
   quantization_path:
-
 
 preprocessing:
   rescaling:
@@ -86,8 +87,8 @@ postprocessing:
   max_detection_boxes: 100
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/st_yoloxn_d033_w025_256
+      dir: ./experiments_outputs/st_yoloxn_d033_w025_256

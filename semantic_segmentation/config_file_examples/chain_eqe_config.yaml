@@ -1,18 +1,19 @@
-model:
-  model_type: deeplab
-  model_path: ../../stm32ai-modelzoo/semantic_segmentation/deeplabv3/ST_pretrainedmodel_public_dataset/person_coco_2017_pascal_voc_2012/st_deeplabv3_mnv2_a050_s16_asppv2_320/st_deeplabv3_mnv2_a050_s16_asppv2_320.keras
-
 operation_mode: chain_eqe
 
+model:
+   model_type: deeplab
+   model_name: st_deeplabv3_mnv2_a050_s16_asppv2
+   input_shape: (320, 320, 3)
+   model_precision : float32
+   
 dataset:
-   dataset_name: person_coco_2017_pascal_voc_2012
+   dataset_name: coco_voc
+   dataset_subsetname: person
    class_names: [ "background", "person" ]
-   test_path: ./datasets/person_coco2017_person_coco2017_voc2012_train_val/JPEGImages
-   test_masks_path: ./datasets/person_coco2017_person_coco2017_voc2012_train_val/SegmentationClassAug
+   test_images_path: ./datasets/person_coco2017_person_coco2017_voc2012_train_val/JPEGImages
+   test_annotations_path: ./datasets/person_coco2017_person_coco2017_voc2012_train_val/SegmentationClassAug
    test_files_path: ./datasets/person_coco2017_voc2012_train_val/ImageSets/Segmentation/test.txt
    quantization_path: ./datasets/person_coco2017_voc2012_train_val/JPEGImages
-   quantization_masks_path: ./datasets/person_coco2017_voc2012_train_val/SegmentationClassAug
-   quantization_files_path: ./datasets/person_coco2017_voc2012_train_val/ImageSets/Segmentation/quantization.txt
 
 preprocessing:
    rescaling:
@@ -31,8 +32,8 @@ quantization:
    export_dir: quantized_models
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

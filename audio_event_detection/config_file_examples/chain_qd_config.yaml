@@ -11,8 +11,9 @@ operation_mode: chain_qd
 #        'chain_tqeb','chain_tqe',' chain_eqe','chain_qb','chain_eqeb','chain_qd ']
 
 model: 
-  model_path: ../../stm32ai-modelzoo/audio_event_detection/yamnet/ST_pretrainedmodel_public_dataset/esc10/yamnet_e256_64x96_tl/yamnet_e256_64x96_tl.keras
-  # Change this path to the model you wish to use
+  model_name: yamnet_e256
+  input_shape: (64, 96, 1)
+  pretrained: True
 
 dataset:
   dataset_name: esc10
@@ -22,8 +23,6 @@ dataset:
   quantization_csv_path: ./datasets/ESC-50/meta/esc50.csv
   quantization_split:  # Optional
 
-
-  multi_label: False 
   use_garbage_class: False 
   n_samples_per_garbage_class: 2
   expand_last_dim: True
@@ -57,14 +56,13 @@ feature_extraction:
   norm: None
   htk : True
   to_db : False
-  include_last_patch: False
 
 tools:
   stedgeai:
     optimization: balanced
     on_cloud: True
-    path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-  path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 quantization:
   quantizer: TFlite_converter
@@ -82,11 +80,11 @@ deployment:
     board: B-U585I-IOT02A
   unknown_class_threshold: 0.0 # Threshold used for OOD detection. Mutually exclusive with use_garbage_class
                                # Set to 0 to disable. To enable, set to any float between 0 and 1.
-  build_conf: Debug
+  build_conf: debug
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

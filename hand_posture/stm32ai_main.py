@@ -17,6 +17,7 @@ os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 
 import tensorflow as tf
 from omegaconf import DictConfig
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import argparse
 from clearml import Task
@@ -92,7 +93,6 @@ def process_mode(cfg: DictConfig = None) -> None:
         raise ValueError(f"Invalid mode: {mode}")
     mlflow.log_artifact(cfg.output_dir)
     if mode in ['benchmarking']:
-        mlflow.log_param("model_path", cfg.model.model_path)
         mlflow.log_param("stedgeai_core_version", cfg.tools.stedgeai.version)
         mlflow.log_param("target", cfg.benchmarking.board)
     log_to_file(cfg.output_dir, f'operation finished: {mode}')

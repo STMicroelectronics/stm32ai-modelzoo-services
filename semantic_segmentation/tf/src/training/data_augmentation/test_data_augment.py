@@ -135,7 +135,7 @@ def _test_data_augmentation(config_file_path: str, seed_arg: str = None, output_
     files_path = os.path.join(temp_dir, "ids.txt")
 
     # Get list of image files from the images directory
-    image_files = [f for f in os.listdir(cfg.dataset.training_path) if f.endswith(('.jpg', '.jpeg', '.png'))]
+    image_files = [f for f in os.listdir(cfg.dataset.train_images_path) if f.endswith(('.jpg', '.jpeg', '.png'))]
     # Extract image IDs (filenames without extension)
     image_ids = [os.path.splitext(f)[0] for f in image_files]
 
@@ -144,27 +144,27 @@ def _test_data_augmentation(config_file_path: str, seed_arg: str = None, output_
         for img_id in image_ids[:cfg.training.batch_size]:  # Limit to num_images
             f.write(img_id + '\n')
 
-    cfg.dataset.training_files_path = files_path
+    cfg.dataset.train_files_path = files_path
     parse_dataset_section(cfg.dataset, "training", mode_groups)
     parse_preprocessing_section(cfg.preprocessing, mode="training")
     parse_data_augmentation_section(cfg)
 
     # Adjust relative paths if needed
-    if not os.path.isabs(cfg.dataset.training_path):
+    if not os.path.isabs(cfg.dataset.train_images_path):
         # Try with ../../ first (if running from script directory)
-        adjusted_path = os.path.join("../../", cfg.dataset.training_path)
+        adjusted_path = os.path.join("../../", cfg.dataset.train_images_path)
         if not os.path.exists(adjusted_path):
             # Use the original path (if running from root directory)
-            adjusted_path = cfg.dataset.training_path
-        cfg.dataset.training_path = adjusted_path
+            adjusted_path = cfg.dataset.train_images_path
+        cfg.dataset.train_images_path = adjusted_path
 
-    if not os.path.isabs(cfg.dataset.training_masks_path):
+    if not os.path.isabs(cfg.dataset.train_annotations_path):
         # Try with ../../ first (if running from script directory)
-        adjusted_path = os.path.join("../../", cfg.dataset.training_masks_path)
+        adjusted_path = os.path.join("../../", cfg.dataset.train_annotations_path)
         if not os.path.exists(adjusted_path):
             # Use the original path (if running from root directory)
-            adjusted_path = cfg.dataset.training_masks_path
-        cfg.dataset.training_masks_path = adjusted_path
+            adjusted_path = cfg.dataset.train_annotations_path
+        cfg.dataset.train_annotations_path = adjusted_path
 
     cpp = cfg.preprocessing.rescaling
     pixels_range = (cpp.offset, 255*cpp.scale + cpp.offset)
@@ -175,7 +175,7 @@ def _test_data_augmentation(config_file_path: str, seed_arg: str = None, output_
     seed = seed_arg if seed_arg else None
 
     # Create a data loader to get examples from the training set
-    print("Dataset:", cfg.dataset.training_path)
+    print("Dataset:", cfg.dataset.train_images_path)
     print("Sampling seed:", seed)
 
     cfg.use_case = "semantic_segmentation"

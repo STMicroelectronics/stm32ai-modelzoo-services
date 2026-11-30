@@ -21,7 +21,7 @@ import numpy as np
 import tensorflow as tf
 
 from common.utils import log_to_file, log_last_epoch_history, LRTensorBoard, check_training_determinism, \
-                         model_summary, collect_callback_args, vis_training_curves
+                         model_summary, collect_callback_args, vis_training_curves, get_full_model_path
 from common.training import set_frozen_layers, get_optimizer, set_all_layers_trainable_parameter
 from hand_posture.tf.src.utils import get_loss
 from hand_posture.tf.src.data_augmentation import get_data_augmentation
@@ -320,8 +320,13 @@ class HPRTrainer:
         best_model.compile(loss=get_loss(self.num_classes), metrics=['accuracy'])
         best_model_path = os.path.join(self.output_dir,
                                        "{}/{}".format(self.saved_models_dir, "best_model.keras"))
+        full_model_path = get_full_model_path(cfg=self.cfg,
+                                              output_extension="keras",
+                                              action="training")
         best_model.save(best_model_path)
         setattr(best_model, 'model_path', best_model_path)
+        best_model.save(full_model_path)
+        setattr(best_model, 'model_path', full_model_path)
         return best_model
 
     def train(self):

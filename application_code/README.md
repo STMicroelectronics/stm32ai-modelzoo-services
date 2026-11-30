@@ -1,31 +1,29 @@
-# __Getting Started Application Code__
+# Application Code
 
+This directory contains embedded applications that run AI models on STM32 microcontrollers and STM32MP Linux platforms. The models can be trained, quantized, and evaluated with the [STM32 model zoo services](https://github.com/STMicroelectronics/stm32ai-modelzoo-services), or taken as the pretrained models from the [ST Edge AI Model Explorer](https://edgeai.st.com/model-explorer/models). For STM32 microcontrollers, [ST Edge AI Core](https://www.st.com/en/development-tools/stedgeai-core.html) converts the model into optimized C code that the application integrates. On STM32MP platforms, the model runs with [X-LINUX-AI](https://www.st.com/en/embedded-software/x-linux-ai.html). Each application can be used as a standalone project or through the deployment service of the model zoo services.
 
-For the STM32N6, following package provides STM32 real-time applications to execute [STEdgeAI](https://www.st.com/en/development-tools/stedgeai-core.html) generated models targeting different use cases.
-Applications are made to be used in a standalone way. But can be as well used in the [ModelZoo](https://github.com/STMicroelectronics/stm32ai-modelzoo-services).
+The catalog below summarizes each use case and links to the available application-code guides. Follow the guide for your target platform for hardware requirements, build instructions, and deployment details.
 
-It is also important to note that that the application code for the STM32N6 shall be downloaded from [https://www.st.com/en/development-tools/stm32n6-ai.html](https://www.st.com/en/development-tools/stm32n6-ai.html) and unzipped in the application code.
-The STM32N6 provided applications are:
-- [Image classification](image_classification/STM32N6/README.md)
-- [Object detection](object_detection/STM32N6/README.md)
-- [Pose estimation](pose_estimation/STM32N6/README.md)
-- [Instance segmentation](instance_segmentation/STM32N6/README.md)
-- [Semantic segmentation](semantic_segmentation/STM32N6/README.md)
-- [Audio event detection](audio/STM32N6/README.md)
-- [Speech enhancement](audio/STM32N6/README.md)
+## Use cases and application code
 
-You can use the [ST ModelZoo repo](https://github.com/STMicroelectronics/stm32ai-modelzoo-services) to deploy the use cases on STM32N6. This package is needed by the ModelZoo for STM32N6 Target. The ModelZoo allows you to train, evaluate and deploy automatically any supported model. If you wish to use it as part of the ModelZoo, please refer to the [ModelZoo README](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/README.md) on how to use it.
+| Use case | What the application does | Available application-code guides |
+|---|---|---|
+| **Audio event detection** | Classifies sounds captured by a microphone as an environmental events. | [STM32N6](https://github.com/STMicroelectronics/STM32N6-GettingStarted-Audio/blob/main/README.md) · [STM32H7P](https://github.com/STMicroelectronics/STM32H7P-GettingStarted-AudioEventDetection/blob/main/README.md) · [STM32U3](https://github.com/STMicroelectronics/STM32U3-GettingStarted-AudioEventDetection/blob/main/README.md) · [STM32U5](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/application_code/sensing/STM32U5/README.md) |
+| **Speech enhancement** | Improves speech quality and intelligibility through audio processing and inference. | [STM32N6](https://github.com/STMicroelectronics/STM32N6-GettingStarted-Audio/blob/main/README.md) |
+| **Face detection** | Detects faces in camera images and displays their locations and keypoints. | [STM32N6](https://github.com/STMicroelectronics/STM32N6-GettingStarted-FaceDetection/blob/main/README.md) |
+| **Hand posture** | Classifies static hand postures using data from a time-of-flight (ToF) sensor. | [STM32F4](https://github.com/STMicroelectronics/STM32F4-GettingStarted-HandPosture/blob/main/README.md) |
+| **Human activity recognition** | Recognizes human activities from 3-D accelerometer data. | [STM32U5](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/application_code/sensing/STM32U5/README.md) |
+| **Image classification** | Predicts a class label for a camera image. | [STM32H7](https://github.com/STMicroelectronics/STM32H7-GettingStarted-ImageClassification/blob/main/README.md) · [STM32MP Linux](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/application_code/image_classification/STM32MP-LINUX/README.md) · [STM32N6](https://github.com/STMicroelectronics/STM32N6-GettingStarted-ImageClassification/blob/main/README.md) |
+| **Instance segmentation** | Detects individual objects and produces a pixel mask for each instance. | [STM32N6](https://github.com/STMicroelectronics/STM32N6-GettingStarted-InstanceSegmentation/blob/main/README.md) |
+| **Object detection** | Identifies objects in camera images and locates them with bounding boxes. | [STM32H7](https://github.com/STMicroelectronics/STM32H7-GettingStarted-ObjectDetection/blob/main/README.md) · [STM32MP Linux](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/application_code/object_detection/STM32MP-LINUX/README.md) · [STM32N6](https://github.com/STMicroelectronics/STM32N6-GettingStarted-ObjectDetection/blob/main/README.md) |
+| **Pose estimation** | Estimates a person's pose by detecting and drawing body keypoints in camera images. | [STM32MP Linux](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/application_code/pose_estimation/STM32MP-LINUX/README.md) · [STM32N6](https://github.com/STMicroelectronics/STM32N6-GettingStarted-PoseEstimation/blob/main/README.md) |
+| **Re-identification** | Tracks detected people and displays a tracking ID for each person. | [STM32N6](https://github.com/STMicroelectronics/STM32N6-GettingStarted-ReID/blob/main/README.md) |
+| **Semantic segmentation** | Assigns a class to each image pixel and displays the resulting segmentation map. | [STM32MP Linux](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/application_code/semantic_segmentation/STM32MP-LINUX/README.md) · [STM32N6](https://github.com/STMicroelectronics/STM32N6-GettingStarted-SemanticSegmentation/blob/main/README.md) |
 
+The listed links cover the application-code/platform combinations in this directory; availability differs by use case and target. This is not a complete list of all STM32 Model Zoo use cases, since some use cases do not have application code here.
 
-For the other MCU and MPU platform, provided applications are documented below:
-- [Image classification on STM32H7](image_classification/STM32H7/README.md)
-- [Image classification on MPU](image_classification/STM32MP-LINUX/README.md)
-- [Object detection on STM32H7](object_detection/STM32H7/README.md)
-- [Object detection on MPU](object_detection/STM32MP-LINUX/README.md)
-- [Pose estimation on MPU](pose_estimation/STM32MP-LINUX/README.md)
-- [Semantic segmentation on MPU](semantic_segmentation/STM32MP-LINUX/README.md)
-- [Human activity recognition on STM32U5](sensing/STM32U5/README.md)
-- [Audio event detection on STM32U5](sensing/STM32U5/README.md)
-- [Hand posture on STM32F4](hand_posture/STM32F4/README.md)
+For STM32N6 hardware and development tools, see the [STM32N6 AI development tools page](https://www.st.com/en/development-tools/stm32n6-ai.html). For application source and instructions, use the public GitHub guides linked in the table above.
 
+## Using application code with the STM32 Model Zoo
 
+The STM32 Model Zoo can train and evaluate supported models, then use the target-specific application code to deploy them. For the overall workflow, see the [STM32 Model Zoo README](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/README.md). Use the relevant use-case documentation in the repository for deployment configuration and target-specific steps.

@@ -7,13 +7,13 @@ general:
   gpu_memory_limit: 4
   deterministic_ops: True
 
-model:
-  model_name: st_conv
-  input_shape: (4,512,1)
-
 operation_mode: chain_tbqeb
 #choices=['benchmarking', 'evaluation', 'training', 'quantization', 'prediction',
 #        'chain_tb','chain_tbqeb','chain_tqe','chain_eqe','chain_qb','chain_eqeb']
+
+model:
+  model_name: st_conv_freq
+  input_shape: (4,512,1)
 
 dataset:
   dataset_name: afd_test_bench  # AFD dataset name
@@ -37,7 +37,7 @@ preprocessing:
 training:
   initialize_parameters_from:
   batch_size: 256
-  epochs: 40
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.01
@@ -59,24 +59,21 @@ quantization:
   quantization_type: PTQ
   quantization_input_type: int8
   quantization_output_type: int8
-  granularity:                       # Optional, defaults to "per_channel". 
-  optimize:                          # Optional, defaults to False.
-  target_opset:                      # Optional, defaults to 17. Only used for ONNX quantization
   export_dir: quantized_models
 
 tools:
    stedgeai:
       optimization: balanced
       on_cloud: True
-      path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-   path_to_cubeIDE: C:/ST/STM32CubeIDE_1.17.0/STM32CubeIDE/stm32cubeide.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking:
   board: B-U585I-IOT02A
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

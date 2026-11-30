@@ -1,10 +1,13 @@
 general:
 
-model:
-  model_path: ../../stm32ai-modelzoo/re_identification/mobilenetv2/ST_pretrainedmodel_public_dataset/DeepSportradar/mobilenetv2_a100_256_128_fft/mobilenetv2_a100_256_128_fft_int8.tflite
-
 operation_mode: deployment
 
+model:
+  model_name: mobilenetv2_a100 
+  input_shape: (256, 128, 3)
+  pretrained_dataset_name : deepsportradar
+  model_precision: w8a8_ptq
+  
 preprocessing:
   resizing:
     interpolation: bilinear
@@ -15,8 +18,8 @@ tools:
   stedgeai:
     optimization: balanced
     on_cloud: False 
-    path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-  path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 deployment:
   c_project_path: ../application_code/re_identification/STM32N6/
@@ -36,7 +39,7 @@ app:
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns

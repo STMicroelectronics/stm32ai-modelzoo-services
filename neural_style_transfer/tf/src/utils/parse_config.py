@@ -18,7 +18,7 @@ from munch import DefaultMunch
 from common.utils import aspect_ratio_dict, check_attributes, postprocess_config_dict, check_config_attributes, \
                       parse_tools_section, parse_benchmarking_section, parse_mlflow_section, \
                       parse_general_section, parse_top_level, parse_prediction_section, parse_model_section, \
-                      parse_deployment_section, check_hardware_type, \
+                      parse_deployment_section, check_hardware_type, set_full_dataset_name, \
                       check_model_file_extension
 
 def parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictConfig = None, hardware_type: str = None) -> None:
@@ -35,7 +35,7 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictCo
         Returns:
             None
     """
-    legal = ["dataset_name", "prediction_path"]
+    legal = ["dataset_name", "dataset_subsetname", "prediction_path"]
 
     required = []
     if mode in ["prediction"]:
@@ -156,9 +156,18 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     print(f"[INFO] : Running `{cfg.operation_mode}` operation mode")
 
     # Model section parsing
-    if cfg.model:
-        legal=["framework", "model_path", "model_name", "input_shape", "pretrained", "model_type"]
+    if cfg.model: 
+        legal=["framework", "model_path", "model_name", "input_shape", "model_precision", "pretrained_dataset_name", "pretrained"]
         parse_model_section(cfg.model, cfg.operation_mode, mode_groups, legal=legal, required=[])
+        mode = cfg.operation_mode
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "w8a8_ptq"
+        set_full_dataset_name(cfg)
 
     # General section parsing
     if not cfg.general:

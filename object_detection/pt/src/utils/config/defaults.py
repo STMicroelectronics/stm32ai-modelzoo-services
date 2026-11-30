@@ -11,7 +11,7 @@ DEFAULT_MODEL_CFG = {
     "model_type": "st_yolod",
     "model_name": None,
     "pretrained": False,
-    "pretrained_dataset": None,
+    "pretrained_dataset_name": None,
     "input_shape": [3, 640, 640],
     "pretrained_input_shape": None,
     "depthwise": False,

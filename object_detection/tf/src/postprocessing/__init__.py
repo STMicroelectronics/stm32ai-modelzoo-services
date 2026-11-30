@@ -7,5 +7,5 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 from .postprocess import yolo_head, decode_yolo_predictions, decode_yolov8n_predictions, \
-                         nms_box_filtering, get_nmsed_detections, get_detections, ssd_generate_anchors, generate_ssd_priors,convert_locations_to_boxes
+                         nms_box_filtering, get_nmsed_detections, get_detections, generate_ssd_priors,convert_locations_to_boxes
 

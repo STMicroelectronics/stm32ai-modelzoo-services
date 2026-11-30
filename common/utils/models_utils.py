@@ -18,21 +18,55 @@ import sklearn
 from pathlib import Path
 from onnx import ModelProto
 import onnxruntime
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 from common.utils import log_to_file
 import torch
 
 
+CURRENT_REPO_PATH = os.path.dirname(os.path.abspath(__file__))
+SERVICES_ROOT = os.path.abspath(os.path.join(CURRENT_REPO_PATH, '../..'))
+LOCAL_STORAGE_URL = os.path.join(os.path.dirname(SERVICES_ROOT), "stm32ai-modelzoo/")
+AZURE_STORAGE_URL = "https://edgeai.st.com/api/template-service/model-explorer/download/v4.2.0/"
+
+# Update CHECKPOINTS_USED_STORAGE to point on the storage if needed
+CHECKPOINTS_USED_STORAGE = AZURE_STORAGE_URL # LOCAL_STORAGE_URL   
+
+
+def get_model_key(cfg) -> str:
+    lookup_details = [
+        ("model_name", cfg.model.model_name),
+        ("pretrained_dataset_name", cfg.model.pretrained_dataset_name.lower()),
+        ("input_shape", tuple(int(x) for x in cfg.model.input_shape if not isinstance(x, str))),
+        ("model_precision", cfg.model.model_precision if hasattr(cfg.model, 'model_precision') else 'float32'),
+    ]
+    print("Looking for pretrained model with:")
+    for k, v in lookup_details:
+        print(f"  {k}: {v}")
+
+    lookup_dict = dict(lookup_details)
+    model_name = lookup_dict["model_name"]
+    dataset_name = lookup_dict["pretrained_dataset_name"]
+    input_shape = lookup_dict["input_shape"]
+    model_precision = lookup_dict["model_precision"]
+    model_key = f"{model_name}_{dataset_name}_{'x'.join(map(str, input_shape))}_{model_precision}"
+    return model_key
+    
 def ai_interp_input_quant(ai_interp, data: np.array, file_extension: str):
-    ai_runner_input_details = ai_interp.get_inputs()[0]  # input
-    if ai_runner_input_details.dtype in [np.uint8, np.int8]:
-        # rescale the data between [0,255]
-        resc_data = (data / ai_runner_input_details.scale[0]) + ai_runner_input_details.zero_point[0]
-        # change the dtype of the data
-        if ai_runner_input_details.dtype==np.int8:
-            out_data = (resc_data-128).astype(np.int8)
-        elif ai_runner_input_details.dtype==np.uint8:
-            out_data = resc_data.astype(np.uint8)
+    ai_runner_input_details = ai_interp.get_inputs()[0]
+
+    dtype = ai_runner_input_details.dtype
+
+    if dtype in [np.uint8, np.int8, np.uint16, np.int16]:
+        scale = ai_runner_input_details.scale[0]
+        zp = ai_runner_input_details.zero_point[0]
+
+        q = np.round(data / scale + zp)
+
+        info = np.iinfo(dtype)
+        q = np.clip(q, info.min, info.max)
+
+        out_data = q.astype(dtype)
     else:
         out_data = data.astype(np.float32)
 #    if ai_runner_input_details.shape[1:] != out_data.shape[1:]:
@@ -288,9 +322,15 @@ def model_summary(model):
     for i, layer in enumerate(model.layers):
         layer_type = layer.__class__.__name__
         if layer_type == "InputLayer":
-            layer_shape = model.input.shape
+            try:
+              layer_shape = model.inputs[0].shape
+            except:
+              layer_shape = model.input.shape
         else:
-            layer_shape = layer.output.shape
+            try:
+              layer_shape = model.outputs[0].shape
+            except:
+              layer_shape = model.output.shape
         is_trainable = True if layer.trainable else False
         num_params = layer.count_params()
         if layer.trainable:
@@ -417,43 +457,63 @@ def tf_dataset_to_np_array(input_ds, nchw=True, labels_included=True):
 def torch_dataset_to_np_array(input_loader, nchw=True, labels_included=True, device="cpu"):
     """
     Converts a PyTorch DataLoader into two NumPy arrays containing the data and labels.
-
     Parameters:
     - input_loader (torch.utils.data.DataLoader): A PyTorch DataLoader yielding batches of
       (images, labels) or (images,) tensors.
     - nchw (bool): Whether to ensure the output images follow NCHW format (channels first).
     - labels_included (bool): Whether the dataset includes labels.
     - device (str): Device to move tensors to before converting (default: 'cpu').
-
     Returns:
     - tuple: (images_np, labels_np)
         - images_np: numpy.ndarray containing all image tensors concatenated along batch dim.
         - labels_np: numpy.ndarray containing all labels (if labels_included=True), else None.
-    
+
     Example:
-    ```python
+```python
     data, labels = torch_dataset_to_np_array(train_loader)
     print(data.shape, labels.shape)
-    
     images_only, _ = torch_dataset_to_np_array(pred_loader, labels_included=False)
     print(images_only.shape)
-    ```
+```
     """
-    all_images = []
-    all_labels = []
 
-    # Ensure no gradients interfere
-    with torch.no_grad():
-        for batch in input_loader:
-            if labels_included:
-                images, labels = batch
-                images = images.to(device)
-                all_labels.append(labels.cpu().numpy())
-            else:
-                images = batch[0] if isinstance(batch, (list, tuple)) else batch
-                images = images.to(device)
+    def _collect(loader):
+        images_list = []
+        labels_list = []
+        with torch.no_grad():
+            for batch in loader:
+                if labels_included:
+                    images, labels = batch
+                    images = images.to(device)
+                    labels_list.append(labels.cpu().numpy())
+                else:
+                    images = batch[0] if isinstance(batch, (list, tuple)) else batch
+                    images = images.to(device)
+                images_list.append(images.cpu().numpy())
+        return images_list, labels_list
 
-            all_images.append(images.cpu().numpy())
+    try:
+        all_images, all_labels = _collect(input_loader)
+    except RuntimeError as e:
+        if "Too many open files" in str(e) and input_loader.num_workers > 0:
+            import warnings
+            warnings.warn(
+                f"DataLoader hit open-file limit with num_workers="
+                f"{input_loader.num_workers}. Retrying with num_workers=0.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            from torch.utils.data import DataLoader
+            safe_loader = DataLoader(
+                input_loader.dataset,
+                batch_size=input_loader.batch_size,
+                shuffle=False,
+                num_workers=0,
+                pin_memory=False,
+            )
+            all_images, all_labels = _collect(safe_loader)
+        else:
+            raise
 
     # Concatenate all batches
     images_np = np.concatenate(all_images, axis=0)
@@ -465,6 +525,7 @@ def torch_dataset_to_np_array(input_loader, nchw=True, labels_included=True, dev
         images_np = np.transpose(images_np, (0, 2, 3, 1))
 
     return images_np, labels_np
+
 
 def compute_confusion_matrix(test_set: tf.data.Dataset = None, model: Model = None) -> Tuple[np.ndarray, np.float32]:
     """

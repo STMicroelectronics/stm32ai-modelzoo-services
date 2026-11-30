@@ -7,4 +7,4 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 from .external_memory_mgt import update_activation_c_code
-from .common_deploy import stm32ai_deploy, stm32ai_deploy_stm32n6, stm32ai_deploy_mpu
+from .common_deploy import stm32ai_deploy, stm32ai_deploy_stm32n6, stm32ai_deploy_stm32h7p, stm32ai_deploy_mpu

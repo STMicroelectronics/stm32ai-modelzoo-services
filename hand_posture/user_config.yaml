@@ -10,11 +10,12 @@ operation_mode: training
 #choices=['training' , 'evaluation', 'deployment', 'benchmarking']
 
 model:    # Use it if you want to use a model from the zoo, mutually exclusive with 'model.model_path'
-  model_name: st_cnn2d_handposture # custom
+  model_name: st_cnn2d_handposture
   input_shape: (8, 8, 2)
 
 dataset:
-  dataset_name: ST_handposture_dataset
+  dataset_name: st_vl53l8cx
+  dataset_subsetname: 8classes
   class_names: [None, Like, Dislike, FlatHand, Fist, Love, BreakTime, CrossHands] # Mandatory and aligned with utils/handposture_dictionnary.py
   training_path: ./datasets/ST_VL53L8CX_handposture_dataset  # Mandatory
   validation_path:    # Optional
@@ -69,8 +70,8 @@ deployment:
     board: NUCLEO-F401RE
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

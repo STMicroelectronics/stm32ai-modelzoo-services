@@ -23,6 +23,7 @@ import numpy as np
 import tensorflow as tf
 from onnx import ModelProto
 import onnxruntime
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 
 from face_detection.tf.src.postprocessing import get_nmsed_detections, get_detections
@@ -31,7 +32,7 @@ from face_detection.tf.src.models import model_family
 from face_detection.tf.src.utils import ai_runner_invoke, bbox_normalized_to_abs_coords, ObjectDetectionMetricsData, \
                   calculate_objdet_metrics, calculate_average_metrics
 from common.utils import count_h5_parameters, log_to_file, \
-                         ai_runner_interp, ai_interp_input_quant, ai_interp_outputs_dequant
+                         ai_runner_interp, ai_interp_input_quant, ai_interp_outputs_dequant, channel_order_detect
 from common.evaluation import model_is_quantized
 
 
@@ -249,7 +250,7 @@ def _evaluate_tflite_quantized_model(cfg: DictConfig,  model: str, num_classes: 
     return metrics    
     
 
-def _evaluate_onnx_model(cfg: DictConfig, model: str, num_classes: int = None) -> dict:
+def _evaluate_onnx_model(cfg: DictConfig, model: str, num_classes: int = None, output_dir: str = None) -> dict:
     """
     Evaluate an ONNX object detection model on the evaluation dataset.
 
@@ -257,6 +258,7 @@ def _evaluate_onnx_model(cfg: DictConfig, model: str, num_classes: int = None) -
         cfg (DictConfig): Configuration object containing evaluation parameters.
         model (str): ONNX InferenceSession object.
         num_classes (int, optional): Number of classes in the dataset.
+        output_dir (str, optional): Directory to save evaluation outputs.
 
     Returns:
         dict: Dictionary of evaluation metrics for each class.
@@ -285,10 +287,11 @@ def _evaluate_onnx_model(cfg: DictConfig, model: str, num_classes: int = None) -
     else:
         batch_size = 1
 
+    original_channel_order = channel_order_detect(input_shape)
     input_chpos = getattr(cfg.evaluation, 'input_chpos', 'chlast') if hasattr(cfg, 'evaluation') else 'chlast'
     if cfg.model.framework == "tf":
         # Dataloader is channel last with TF
-        if input_chpos=="chfirst" or target == 'host':
+        if (input_chpos=="chfirst" or target == 'host') and original_channel_order == "channels_first":
             need_transpose = True
         else:
             need_transpose = False
@@ -298,8 +301,11 @@ def _evaluate_onnx_model(cfg: DictConfig, model: str, num_classes: int = None) -
 
     inputs  = model.get_inputs()
     outputs = model.get_outputs()
-    input_shape = tuple(input_shape)[-3:]
-    image_size = tuple(input_shape)[1:]
+    input_shape = tuple(input_shape)[-3:]  
+    if original_channel_order == "channels_first":
+        image_size = tuple(input_shape)[-2:]
+    else:
+        image_size = tuple(input_shape)[-3:-1]
 
     # Create the data loader
     data_loader = get_evaluation_data_loader(cfg, image_size=image_size, normalize=False, batch_size=batch_size)
@@ -318,6 +324,8 @@ def _evaluate_onnx_model(cfg: DictConfig, model: str, num_classes: int = None) -
     cpp = cfg.postprocessing
     metrics_data = None
     num_detections = 0
+    predictions_all = []
+    images_full = []
 
     for i,data in enumerate(tqdm(data_loader)):
         images, gt_labels = data
@@ -335,6 +343,10 @@ def _evaluate_onnx_model(cfg: DictConfig, model: str, num_classes: int = None) -
                 raise ValueError("The input array must have either 3 or 4 dimensions.")
             images = np.transpose(images, axes_order)
 
+        if "evaluation" in cfg and cfg.evaluation:
+            if "gen_npy_input" in cfg.evaluation and cfg.evaluation.gen_npy_input==True: 
+                images_full.append(images)
+
         if target == 'host':
             predictions = model.run([o.name for o in outputs], {inputs[0].name: images})
         elif target in ['stedgeai_host', 'stedgeai_n6', 'stedgeai_h7p']:
@@ -344,6 +356,10 @@ def _evaluate_onnx_model(cfg: DictConfig, model: str, num_classes: int = None) -
 
         if len(predictions) == 1:
             predictions = predictions[0]
+
+        if "evaluation" in cfg and cfg.evaluation:
+            if "gen_npy_output" in cfg.evaluation and cfg.evaluation.gen_npy_output==True:
+                predictions_all.append(predictions)
 
         # Decode the predictions
         #predictions = [np.transpose(e, [0, 2, 3, 1]) for e in predictions] 
@@ -356,6 +372,25 @@ def _evaluate_onnx_model(cfg: DictConfig, model: str, num_classes: int = None) -
         metrics_data.add_data(gt_labels, boxes, scores, keypoints)
         metrics_data.update_batch_index(i, cfg.postprocessing.confidence_thresh, cfg.postprocessing.NMS_thresh, image_size)
 
+    # Saves evaluation dataset in a .npy
+    if "evaluation" in cfg and cfg.evaluation:
+        if "gen_npy_input" in cfg.evaluation and cfg.evaluation.gen_npy_input==True: 
+            if "npy_in_name" in cfg.evaluation and cfg.evaluation.npy_in_name:
+                npy_in_name = cfg.evaluation.npy_in_name
+            else:
+                npy_in_name = "unknown_npy_in_name"
+            images_full = np.concatenate(images_full, axis=0)
+            np.save(os.path.join(output_dir, f"{npy_in_name}.npy"), images_full)
+
+    # Saves model output in a .npy
+    if "evaluation" in cfg and cfg.evaluation:
+        if "gen_npy_output" in cfg.evaluation and cfg.evaluation.gen_npy_output==True: 
+            if "npy_out_name" in cfg.evaluation and cfg.evaluation.npy_out_name:
+                npy_out_name = cfg.evaluation.npy_out_name
+            else:
+                npy_out_name = "unknown_npy_out_name"
+            predictions_all = np.concatenate(predictions_all, axis=0)
+            np.save(os.path.join(output_dir, f"{npy_out_name}.npy"), predictions_all)
 
     groundtruths, detections = metrics_data.get_data()
 
@@ -450,7 +485,7 @@ def evaluate(cfg: DictConfig, model: tf.keras.Model = None) -> None:
         model_type = "quantized"
     elif isinstance(model, onnxruntime.InferenceSession):
         model_type = "quantized" if model_is_quantized(model_path) else "float"
-        metrics = _evaluate_onnx_model(cfg, model, num_classes=num_classes)
+        metrics = _evaluate_onnx_model(cfg, model, num_classes=num_classes, output_dir=output_dir)
     else:
         raise RuntimeError(
             "Evaluation internal error: unsupported model type "

@@ -1,10 +1,10 @@
-operation_mode: training
-
 # ---------------- General Configuration ---------------- #
 general:  
   saved_models_dir: 'st_yolodv2milli_actrelu_pt' # sub-dir, concat with output_dir
   logger: 'tensorboard'
   global_seed: 42
+
+operation_mode: training
 
 # ---------------- Model Configuration ---------------- #
 model:
@@ -15,7 +15,7 @@ model:
   model_name: st_yolodv2milli_actrelu_pt 
   pretrained: True
   # dataset name coco_person is for pretrained dataset coco_person
-  pretrained_dataset: coco # this yaml is for coco style annotation only 
+  pretrained_dataset_name: coco_person # this yaml is for coco style annotation only 
   input_shape: [3, 640, 640]  # (channel, height, width)
   pretrained_input_shape : [3, 640, 640]
   num_classes: 1 # number of classes 
@@ -24,6 +24,7 @@ model:
 dataset:
   format : coco # coco for 'coco_person' and 'coco'
   dataset_name : coco # coco for 'coco_person' and 'coco'
+  dataset_subsetname: person # person for 'coco_person' and keep empty for 'coco'
   class_names: ["person"]
   seed: 123
   num_workers: 4  # Set worker to 4  training process costs a lot of memory, reduce this value.
@@ -47,13 +48,12 @@ dataset:
   mixup_scale: (0.5, 1.5)  # Scale range for mixup augmentation
   shear: 2.0  # Shear angle range, for example, if set to 2, the true range is (-2, 2)
 
-
 # ---------------- Training Configuration ---------------- #
 training:
   trainer_name : 'yolod' # ['yolod' trainer supported only]
   batch_size: 64
   warmup_epochs: 1 # epoch number used for warmup
-  epochs: 300 # max training epoch
+  epochs: 16 # max training epoch
   scheduler: "yoloxwarmcos"  # Name of LRScheduler
   no_aug_epochs: 15 # Last #epoch to close augmentation like mosaic
   ema: True  # Apply EMA during training
@@ -90,8 +90,8 @@ postprocessing: #
   IoU_eval_thresh: 0.5 
 
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

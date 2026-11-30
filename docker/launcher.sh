@@ -24,28 +24,12 @@ IMAGE_NAME="modelzoo_docker"
 
 USE_GPU="${USE_GPU:-true}"
 
-## Optional container-side clone of stm32ai-modelzoo
-# Set these env vars before running to trigger a clone INSIDE the container:
-#   CLONE_STM32AI_MODELZOO=true
-#   STM32AI_MODELZOO_BRANCH=main   # optional (default main)
-#   STM32AI_MODELZOO_DIRNAME=stm32ai-modelzoo  # optional
-
 BUILD_ARGS=""
 RUN_ENV=""
 
 # Proxy variables (optional): forwarded to build and run if set
 PROXY_VARS=(HTTP_PROXY http_proxy HTTPS_PROXY https_proxy NO_PROXY no_proxy)
 for VAR in "${PROXY_VARS[@]}"; do
-    VAL="$(eval echo \${$VAR})"
-    if [ ! -z "$VAL" ]; then
-        BUILD_ARGS+=" --build-arg $VAR=$VAL"
-        RUN_ENV+=" -e $VAR=$VAL"
-    fi
-done
-
-# Clone controls (optional): forwarded to build and run if set
-CLONE_VARS=(CLONE_STM32AI_MODELZOO STM32AI_MODELZOO_BRANCH STM32AI_MODELZOO_DIRNAME)
-for VAR in "${CLONE_VARS[@]}"; do
     VAL="$(eval echo \${$VAR})"
     if [ ! -z "$VAL" ]; then
         BUILD_ARGS+=" --build-arg $VAR=$VAL"
@@ -78,15 +62,15 @@ for model in "${MODELS[@]}"; do
     MODEL_ORIG_PATH="$REPO_ROOT/$model"
     if [[ -d "$MODEL_ORIG_PATH" ]]; then
         # Always mount TF experiments_outputs
-        LOCAL_EXP_DIR_TF="$MODEL_ORIG_PATH/tf/src/experiments_outputs"
-        CONTAINER_EXP_DIR_TF="/workspace/stm32ai-modelzoo-services/$model/tf/src/experiments_outputs"
+        LOCAL_EXP_DIR_TF="$MODEL_ORIG_PATH/experiments_outputs"
+        CONTAINER_EXP_DIR_TF="/workspace/stm32ai-modelzoo-services/$model/experiments_outputs"
         mkdir -p "$LOCAL_EXP_DIR_TF"
         VOLUME_FLAGS+=" -v $LOCAL_EXP_DIR_TF:$CONTAINER_EXP_DIR_TF"
 
         # Mount pytorch experiments_outputs only for image_classification and object_detection
         if [[ "$model" == "image_classification" || "$model" == "object_detection" ]]; then
-            LOCAL_EXP_DIR_PT="$MODEL_ORIG_PATH/pt/src/experiments_outputs"
-            CONTAINER_EXP_DIR_PT="/workspace/stm32ai-modelzoo-services/$model/pt/src/experiments_outputs"
+            LOCAL_EXP_DIR_PT="$MODEL_ORIG_PATH/experiments_outputs"
+            CONTAINER_EXP_DIR_PT="/workspace/stm32ai-modelzoo-services/$model/experiments_outputs"
             mkdir -p "$LOCAL_EXP_DIR_PT"
             VOLUME_FLAGS+=" -v $LOCAL_EXP_DIR_PT:$CONTAINER_EXP_DIR_PT"
         fi

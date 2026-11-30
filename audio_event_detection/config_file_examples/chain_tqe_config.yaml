@@ -6,27 +6,26 @@ general:
   gpu_memory_limit: 5
   display_figures: True 
 
-
 operation_mode: chain_tqe #chain_tqeb
 #choices=['training' , 'evaluation', 'prediction', 'deployment', 'quantization', 'benchmarking',
 #        'chain_tqeb','chain_tqe',' chain_eqe','chain_qb','chain_eqeb','chain_qd ']
 model: 
   model_name: yamnet_e256
   input_shape: (64, 96, 1)
-  pretrained: True # Set to True if you want to use pretrained weights provided in the model zoo
+  pretrained: True # Set to True if you want to use pretrained weights provided in the model explorer
                            # Yamnet-256 can only be used with pretrained weights.
+
 dataset:
   dataset_name: esc10
   class_names: ['dog', 'chainsaw', 'crackling_fire', 'helicopter', 'rain', 'crying_baby', 'clock_tick', 'sneezing', 'rooster', 'sea_waves']
   file_extension: '.wav'
-  training_audio_path: ../datasets/ESC-50/audio # Mandatory
-  training_csv_path:   ../datasets/ESC-50/meta/esc50.csv # Mandatory
+  training_audio_path: ./datasets/ESC-50/audio # Mandatory
+  training_csv_path:   ./datasets/ESC-50/meta/esc50.csv # Mandatory
 
   validation_audio_path: # Optional
   validation_csv_path: # Optional
   validation_split: 0.2  # Optional, default value is 0.2
 
-  multi_label: False 
   use_garbage_class: False 
   n_samples_per_garbage_class: 2
   expand_last_dim: True
@@ -60,7 +59,6 @@ feature_extraction:
   norm: None
   htk : True
   to_db : False
-  include_last_patch: False
 
 # This section is not mandatory for training, but we leave it here as it is usually included.
 data_augmentation:
@@ -109,8 +107,8 @@ quantization:
   export_dir: quantized_models
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

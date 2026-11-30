@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2026 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -8,15 +8,12 @@
 """
 ISPU simulator stredsim driver
 """
-import os
 from shutil import which
 import subprocess
 import sys
 
 from .ai_runner import AiRunnerError, AiRunner
 from .app_drv import AppDriver
-from functools import reduce
-import re
 
 
 class IspuStredsimAppDriver(AppDriver):
@@ -27,7 +24,7 @@ class IspuStredsimAppDriver(AppDriver):
     SUPPORTED_MODES = ["cycle", "instruction"]
 
     def __init__(self, parent):
-        self.clock = None
+        self.clock = 0
         self.compiler = None
         self.profiling = False
         self.profile_file = None
@@ -60,6 +57,11 @@ class IspuStredsimAppDriver(AppDriver):
             The application
         kwargs
             The other arguments
+
+        Raises
+        ------
+        AiRunnerError
+            If the target series or simulation mode is not supported.
         """
         context = kwargs["context"]
         target_series = context.get_device_info().get_generic_device_name()
@@ -114,28 +116,29 @@ class IspuStredsimAppDriver(AppDriver):
             start_arg = "-inst_func_start"
             stop_arg = "-inst_func_stop"
 
-        lite_app_args = [ stredsim,
-                          "-app", self._app,
-                          "-fclk", str(self.clock // 1000),
-                          start_arg, "th_signal_start",
-                          stop_arg, "th_signal_stop",
-                          "-argv", str(sample)
-                        ] + self.additional_args
+        lite_app_args = [
+            stredsim,
+            "-app", self._app,
+            "-fclk", str(self.clock // 1000),
+            start_arg, "th_signal_start",
+            stop_arg, "th_signal_stop",
+            "-argv", str(sample),
+        ] + self.additional_args
         self._logger.info('Executing %s', ' '.join(lite_app_args))
-        output = subprocess.run(lite_app_args, check=False, capture_output=True, text=True)
+        output_process = subprocess.run(lite_app_args, check=False, capture_output=True, text=True)
         sys.stdout.flush()
 
-        if output.returncode:
-            stderr = output.stderr
+        if output_process.returncode:
+            stderr = output_process.stderr
 
-            for line in output.stdout.splitlines():
+            for line in output_process.stdout.splitlines():
                 self._logger.error(line)
 
             # For memory overlap, the error message is printed on stderr
             for line in stderr.splitlines():
                 self._logger.error(line)
             raise AssertionError('Error in running validation application')
-        output = output.stdout.splitlines()
+        output = output_process.stdout.splitlines()
         elapsed_time = 0
 
         if sample != 0:

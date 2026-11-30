@@ -18,6 +18,7 @@ from common.registries.trainer_registry import TRAINER_WRAPPER_REGISTRY
 from common.registries.quantizer_registry import QUANTIZER_WRAPPER_REGISTRY
 from common.registries.evaluator_registry import EVALUATOR_WRAPPER_REGISTRY
 from common.registries.predictor_registry import PREDICTOR_WRAPPER_REGISTRY
+from common.registries.compressor_registry import COMPRESSOR_WRAPPER_REGISTRY
 from common.utils import LOGGER
 
 # for tensorflow based image classification
@@ -27,6 +28,7 @@ import image_classification.tf.wrappers.training        # this is done so that r
 import image_classification.tf.wrappers.quantization    # this is done so that registeration happens before get_quantizer is called
 import image_classification.tf.wrappers.evaluation      # this is done so that registeration happens before get_evaluator is called
 import image_classification.tf.wrappers.prediction      # this is done so that registeration happens before get_predictor is called
+import image_classification.tf.wrappers.compression     # this is done so that registeration happens before get_compressor is called
 
 # for pytorch based image classification
 import image_classification.pt.wrappers.datasets    # this is done so that registeration happens before get_dataloader is called
@@ -60,6 +62,7 @@ import object_detection.tf.wrappers.prediction          # this is done so that r
 import object_detection.tf.wrappers.evaluation          # this is done so that registeration happens before get_evaluator is called
 import object_detection.tf.wrappers.quantization        # this is done so that registeration happens before get_quantizer is called
 import object_detection.tf.wrappers.training            # this is done so that registeration happens before get_trainer is called
+import object_detection.tf.wrappers.compression         # this is done so that registeration happens before get_compressor is called
 
 # for pytorch based object detection
 import object_detection.pt.wrappers.models
@@ -91,8 +94,25 @@ import semantic_segmentation.tf.wrappers.evaluation
 import semantic_segmentation.tf.wrappers.prediction
 import semantic_segmentation.tf.wrappers.quantization
 
+# for pytorch based semantic segmentation
+import semantic_segmentation.pt.wrappers.models
+import semantic_segmentation.pt.wrappers.datasets
+import semantic_segmentation.pt.wrappers.training
+import semantic_segmentation.pt.wrappers.evaluation
+import semantic_segmentation.pt.wrappers.prediction 
+import semantic_segmentation.pt.wrappers.quantization 
+
+# for pytorch based gaze estimation
+import gaze_estimation.pt.wrappers.datasets
+import gaze_estimation.pt.wrappers.models
+import gaze_estimation.pt.wrappers.prediction
+import gaze_estimation.pt.wrappers.evaluation
+import gaze_estimation.pt.wrappers.training
+import gaze_estimation.pt.wrappers.quantization
+
 # for arc fault detection
 import arc_fault_detection.tf.wrappers.models.custom_models
+import arc_fault_detection.tf.wrappers.models.standard_models
 import arc_fault_detection.tf.wrappers.datasets
 import arc_fault_detection.tf.wrappers.quantization
 import arc_fault_detection.tf.wrappers.training
@@ -118,7 +138,23 @@ import hand_posture.tf.wrappers.datasets
 import hand_posture.tf.wrappers.training
 import hand_posture.tf.wrappers.evaluation
 
-from common.model_utils.tf_model_loader import load_model_from_path
+# for time_series_regression (tsai)
+import time_series_regression.tsai_adapter.wrappers.models
+import time_series_regression.tsai_adapter.wrappers.datasets
+import time_series_regression.tsai_adapter.wrappers.training
+import time_series_regression.tsai_adapter.wrappers.quantization
+import time_series_regression.tsai_adapter.wrappers.evaluation
+import time_series_regression.tsai_adapter.wrappers.prediction
+
+# for time_series_classification (tsai)
+import time_series_classification.tsai_adapter.wrappers.models
+import time_series_classification.tsai_adapter.wrappers.datasets
+import time_series_classification.tsai_adapter.wrappers.training
+import time_series_classification.tsai_adapter.wrappers.quantization
+import time_series_classification.tsai_adapter.wrappers.evaluation
+import time_series_classification.tsai_adapter.wrappers.prediction
+
+from common.model_utils.tf_model_loader import load_model_from_path, fetch_exact_pretrained_model
 from pathlib import Path
 import torch
 import tensorflow as tf
@@ -132,7 +168,12 @@ __all__ = ['get_dataloaders',
            "get_evaluator",
            "get_predictor",
            "list_models",
-           "list_models_by_dataset",]
+           "list_models_by_dataset",
+           # AutoDNN specific APIs
+           "get_compressor",
+           "get_autodnn_evaluator",
+           "get_autodnn_trainer",
+           ]
 
 def get_dataloaders(cfg):
     """
@@ -153,6 +194,7 @@ def get_dataloaders(cfg):
         data_split_wrapper_fn = DATASET_WRAPPER_REGISTRY.get(framework=cfg.model.framework,
                                                              dataset_name=cfg.dataset.dataset_name,
                                                              use_case=cfg.use_case)
+                                                             
         # The registered function expects a single cfg object
         return data_split_wrapper_fn(cfg)
     else:
@@ -163,7 +205,7 @@ def get_model(cfg):
     """
     Tries to find a matching model creation wrapper function in the registry and uses it to create a new model object.
     """
-    allowed_exts = [".keras", ".h5", ".tflite", ".onnx"]
+    allowed_exts = [".keras", ".h5", ".tflite", ".onnx", ".pkl"]
     model_path = getattr(cfg.model, "model_path", None)
     if model_path:
         _, ext = os.path.splitext(model_path)
@@ -171,17 +213,15 @@ def get_model(cfg):
             LOGGER.info(f"Loading model from {model_path}")
             model = load_model_from_path(cfg, model_path)
             return model
-    #        LOGGER.info(f"Loading model from {model_path}")
-    #        _, ext = os.path.splitext(model_path)
-    #        if ext.lower() in allowed_exts:
-    #            model = load_model_from_path(cfg, model_path)
-    #
-    # Covers cases where there is no model_path provided, or pt checkpoints
-
-    model_func = MODEL_WRAPPER_REGISTRY.get(model_name=cfg.model.model_name.lower(),
-                                                use_case=cfg.use_case,
-                                                framework=cfg.model.framework)
-
+    
+    if (cfg.operation_mode not in ["training", "chain_tb", "chain_tqe", "chain_tqeb", "chain_tbqeb"] and model_path is None) :
+        model = fetch_exact_pretrained_model(cfg)
+        return model 
+    else:
+        model_func = MODEL_WRAPPER_REGISTRY.get(model_name=cfg.model.model_name.lower(),
+                                                    use_case=cfg.use_case,
+                                                    framework=cfg.model.framework)
+        
     # The registered function expects a single cfg object
     model = model_func(cfg)
     saved_model_dir = os.path.join(cfg.output_dir, cfg.general.saved_models_dir)
@@ -227,7 +267,12 @@ def get_evaluator(dataloaders, model, cfg):
     """
     Returns an instance of the evaluator class from registry.
     """
-    if isinstance(model, tf.keras.Model):
+    if cfg.use_case in ("time_series_regression", "time_series_classification"):
+        if isinstance(model, onnxruntime.InferenceSession):
+            evaluator_name = "onnx_evaluator"
+        else:
+            evaluator_name = "tsai_evaluator"
+    elif isinstance(model, tf.keras.Model):
         evaluator_name = "keras_evaluator"
     elif 'Interpreter' in str(type(model)):
         evaluator_name = "tflite_evaluator"
@@ -259,7 +304,12 @@ def get_predictor(dataloaders, model, cfg):
     """
     Returns an instance of the predictor class from registry.
     """
-    if isinstance(model, tf.keras.Model):
+    if cfg.use_case in ("time_series_regression", "time_series_classification"):
+        if isinstance(model, onnxruntime.InferenceSession):
+            predictor_name = "onnx_predictor"
+        else:
+            predictor_name = "tsai_predictor"
+    elif isinstance(model, tf.keras.Model):
         predictor_name = "keras_predictor"
     elif 'Interpreter' in str(type(model)):
         predictor_name = "tflite_predictor"
@@ -346,3 +396,52 @@ def list_models_by_dataset(dataset_name, with_checkpoint=False):
         for model_key in list_models(dataset_name, print_table=False, with_checkpoint=with_checkpoint)
         if model_key.dataset_name == dataset_name
     ]
+
+
+def get_compressor(cfg):
+    """
+    Returns an instance of the compressor class from registry.
+    """
+    compressor_name = getattr(cfg.compression, 'compressor_name', None) or 'autodnn_compressor'
+    compressor_cls = COMPRESSOR_WRAPPER_REGISTRY.get(
+        compressor_name=compressor_name,
+        framework=cfg.model.framework,
+        use_case=cfg.use_case
+    )
+
+    return compressor_cls(cfg=cfg)
+
+
+def get_autodnn_evaluator(dataloaders, model, cfg):
+    """
+    Returns an instance of the evaluator class from registry.
+    """
+    if isinstance(model, tf.keras.Model):
+        evaluator_name = "autodnn_evaluator"
+    else:
+        raise TypeError("Unsupported model type for evaluation")
+
+    evaluator_cls = EVALUATOR_WRAPPER_REGISTRY.get(
+        evaluator_name=evaluator_name,
+        framework=cfg.model.framework,
+        use_case=cfg.use_case,   
+    )
+
+    return evaluator_cls(dataloaders=dataloaders, model=model, cfg=cfg)
+
+def get_autodnn_trainer(dataloaders, model, cfg):
+    """
+    Returns an instance of the trainer class from registry.
+    """
+    if isinstance(model, tf.keras.Model):
+        trainer_name = "autodnn_trainer"
+    else:
+        raise TypeError("Unsupported model type for training")
+
+    trainer_cls = TRAINER_WRAPPER_REGISTRY.get(
+        trainer_name=trainer_name,
+        framework=cfg.model.framework,
+        use_case=cfg.use_case,   
+    )
+
+    return trainer_cls(dataloaders=dataloaders, model=model, cfg=cfg)

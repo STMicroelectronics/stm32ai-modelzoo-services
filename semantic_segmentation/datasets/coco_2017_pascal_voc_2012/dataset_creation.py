@@ -11,7 +11,7 @@ import shutil
 import argparse
 from typing import List, Dict, Any
 import numpy as np
-from pycocotools.coco import COCO
+from faster_coco_eval import COCO
 from PIL import Image
 from tqdm import tqdm
 import yaml
@@ -161,9 +161,9 @@ def main(config_path: str) -> None:
 
     coco_annotations_path = config['coco']['annotations_path']
     coco_images_path = config['coco']['images_path']
-    pascal_voc_images_path = config['pascal_voc']['images_path']
-    pascal_voc_masks_path = config['pascal_voc']['masks_path']
-    txt_val_file = config['pascal_voc']['txt_val_file']
+    pascal_voc_images_path = config['voc']['images_path']
+    pascal_voc_masks_path = config['voc']['masks_path']
+    txt_val_file = config['voc']['txt_val_file']
     final_images_path = config['output']['final_images_path']
     final_masks_path = config['output']['final_masks_path']
     final_txt_training_file = config['output']['final_txt_training_file']

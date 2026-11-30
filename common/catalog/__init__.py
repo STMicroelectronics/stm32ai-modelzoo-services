@@ -1,0 +1,1 @@
+"""Packaged catalog data used by the Model Configurator."""

@@ -8,6 +8,7 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 import os
+import numpy as np
 import sys
 from hydra.core.hydra_config import HydraConfig
 import hydra
@@ -18,6 +19,7 @@ os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 
 import tensorflow as tf
 from omegaconf import DictConfig
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import argparse
 
@@ -31,11 +33,33 @@ from common.utils import mlflow_ini, set_gpu_memory_limit, get_random_seed, disp
 from common.benchmarking import benchmark, cloud_connect
 from common.evaluation import gen_load_val
 from common.prediction import gen_load_val_predict
-from common.quantization import define_extra_options
+from common.quantization import define_extra_options, quantization_dataset_search
 from pose_estimation.tf.src.utils import get_config
 from pose_estimation.tf.src.deployment import deploy, deploy_mpu
 
-from typing import Optional
+
+def extract_pose_estimation_score(metric_value) -> float:
+    """
+      Post-processes the evaluation metric based on the use case.
+
+      Args:
+          metric_value (float): The pose estimation evaluation metric. 
+      Returns:
+          selected_metric (float): The processed evaluation metric value.
+    """
+    metric_name = 'meanOKS'
+
+    if metric_name == 'mAp@0.5':
+        selected_metric = metric_value[0]
+    elif metric_name == 'avgmAp':
+        selected_metric = np.mean(metric_value)
+    elif metric_name == 'meanOKS':
+        selected_metric = metric_value
+    else:
+        raise ValueError(f"Unsupported metric name: {metric_name}")
+
+    selected_metric = np.round(selected_metric * 100.0, 2)
+    return selected_metric
 
 
 def _process_mode(cfg: DictConfig = None) -> None:
@@ -57,7 +81,7 @@ def _process_mode(cfg: DictConfig = None) -> None:
     dataloaders = get_dataloaders(cfg)
 
     log_to_file(cfg.output_dir, f'operation_mode: {mode}')
-    print(f"[INFO] : Model loaded from {model.model_path} with input shape {cfg.model.input_shape}")
+    #print(f"[INFO] : Model loaded from {model.model_path} with input shape {cfg.model.input_shape}")
 
     # Check the selected mode and perform the corresponding operation
     if mode == 'training':
@@ -91,10 +115,29 @@ def _process_mode(cfg: DictConfig = None) -> None:
         if cfg.deployment.hardware_setup.board == "STM32N6570-DK":
             print('[INFO] : Please on STM32N6570-DK toggle the boot switches to the left and power cycle the board.')
     elif mode == 'quantization':
-        extra_options = define_extra_options(cfg=cfg)
-        print('[INFO] : Using the quantization dataset to quantize the model.')
-        quantizer = get_quantizer(cfg=cfg, model=model, dataloaders=dataloaders)
-        quantized_model = quantizer.quantize()
+        if cfg.quantization.operating_mode == 'calib_dataset_search':
+            search_params = cfg.quantization.calib_dataset_search_parameters
+            print(f"[INFO] Starting calibration dataset search "
+                  f"output: {search_params.created_dataset_path}")
+    
+            quantization_dataset_search(cfg=cfg,
+                                        model=model,
+                                        dataloaders=dataloaders,
+                                        get_dataloaders=get_dataloaders,
+                                        get_quantizer=get_quantizer,
+                                        get_evaluator=get_evaluator,
+                                        flex=search_params.flex_parameters,
+                                        score_fn=extract_pose_estimation_score,
+                                        metric="meanOKS")
+                                 
+            print("[INFO] quantization dataset search complete")
+        else:
+            quantizer = get_quantizer(cfg=cfg,
+                                    model=model,
+                                    dataloaders=dataloaders)
+            quantized_model = quantizer.quantize()
+            print("[INFO] quantization complete")
+            
     elif mode == 'prediction':
         # Generates the model to be loaded on the stm32n6 device using stedgeai core,
         # then loads it and validates in on the device if required.

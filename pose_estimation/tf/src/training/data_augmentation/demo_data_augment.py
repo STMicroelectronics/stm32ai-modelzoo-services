@@ -189,28 +189,28 @@ def augment_images(images, labels, fn_name=None, pixels_range=None):
         return images_aug, labels
 
     elif fn_name == "random_crop":
-        return pose_random_misc.objdet_random_crop(images, labels, change_rate=1.0)
+        raise ValueError("random_crop is not supported for pose estimation")
 
     elif fn_name == "random_flip":
         return pose_random_affine.pose_random_flip(images, labels, mode="horizontal", change_rate=0.5)
 
     elif fn_name == "random_translation":
-        return pose_random_affine.objdet_random_translation(images, labels, width_factor=0.2, height_factor=0.2)
+        return pose_random_affine.pose_random_translation(images, labels, width_factor=0.2, height_factor=0.2)
 
     elif fn_name == "random_rotation":
         return pose_random_affine.pose_random_rotation(images, labels, factor=0.1, fill_mode='constant',interpolation='bilinear',fill_value=0.0,change_rate=1.0,rotation_type='2D')
 
     elif fn_name == "random_shear":
-        return pose_random_affine.objdet_random_shear(images, labels, factor=0.075, axis='xy')
+        return pose_random_affine.pose_random_shear(images, labels, factor=0.075, axis='xy')
 
     elif fn_name == "random_shear_x":
-        return pose_random_affine.objdet_random_shear(images, labels, factor=0.075, axis='x')
+        return pose_random_affine.pose_random_shear(images, labels, factor=0.075, axis='x')
 
     elif fn_name == "random_shear_y":
-        return pose_random_affine.objdet_random_shear(images, labels, factor=0.075, axis='y')
+        return pose_random_affine.pose_random_shear(images, labels, factor=0.075, axis='y')
 
     elif fn_name == "random_zoom":
-        return pose_random_affine.objdet_random_zoom(images, labels, width_factor=0.3)
+        return pose_random_affine.pose_random_zoom(images, labels, width_factor=0.3)
 
     elif fn_name == "random_rectangle_erasing":
         images_aug = random_erasing.random_rectangle_erasing(

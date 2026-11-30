@@ -355,10 +355,10 @@ def get_pred_ds(prediction_path: str,
     return ds
 
 
-def load_pascal_voc(training_path: str, training_masks_path: str, training_files_path: str,
-                    validation_path: str, validation_masks_path: str, validation_files_path: str,
-                    test_path: str, test_masks_path: str, test_files_path: str,
-                    prediction_path: str, quantization_path: str, quantization_files_path: str, quantization_split: Optional[float],
+def load_pascal_voc(train_images_path: str, train_annotations_path: str, train_files_path: str,
+                    val_images_path: str, val_annotations_path: str, val_files_path: str,
+                    test_images_path: str, test_annotations_path: str, test_files_path: str,
+                    prediction_path: str, quantization_path: str, quantization_split: Optional[float],
                     image_size: Tuple[int, int], color_mode: str, batch_size: int, seed: int,
                     aspect_ratio: str, interpolation: str, validation_split: float,
                     scale: float = 1.0, offset: float = 0.0
@@ -376,29 +376,29 @@ def load_pascal_voc(training_path: str, training_masks_path: str, training_files
     """
 
 
-    if training_path and not validation_path:
+    if train_images_path and not val_images_path:
         # There is no validation. We split the training set in two to create one.
-        train_ds, eval_ds = _get_train_eval_ds(images_path=training_path, images_masks=training_masks_path,
-                                            files_path=training_files_path, image_size=image_size,
+        train_ds, eval_ds = _get_train_eval_ds(images_path=train_images_path, images_masks=train_annotations_path,
+                                            files_path=train_files_path, image_size=image_size,
                                             batch_size=batch_size, seed=seed, shuffle=True, to_cache=False,
                                             validation_split=validation_split, color_mode=color_mode,
                                             aspect_ratio=aspect_ratio, interpolation=interpolation,
                                             scale=scale, offset=offset)
-    elif training_path and validation_path:
-        train_ds = get_ds(images_path=training_path, images_masks=training_masks_path,
-                          files_path=training_files_path, image_size=image_size,
+    elif train_images_path and val_images_path:
+        train_ds = get_ds(images_path=train_images_path, images_masks=train_annotations_path,
+                          files_path=train_files_path, image_size=image_size,
                           batch_size=batch_size, seed=seed, shuffle=True, to_cache=False,
                           color_mode=color_mode, aspect_ratio=aspect_ratio,
                           interpolation=interpolation, scale=scale, offset=offset)
 
-        eval_ds = get_ds(images_path=validation_path, images_masks=validation_masks_path,
-                        files_path=validation_files_path, image_size=image_size,
+        eval_ds = get_ds(images_path=val_images_path, images_masks=val_annotations_path,
+                        files_path=val_files_path, image_size=image_size,
                         batch_size=batch_size, seed=seed, shuffle=False, to_cache=False,
                         color_mode=color_mode, aspect_ratio=aspect_ratio,
                         interpolation=interpolation, scale=scale, offset=offset)
-    elif validation_path:
-        eval_ds = get_ds(images_path=validation_path, images_masks=validation_masks_path,
-                        files_path=validation_files_path, image_size=image_size,
+    elif val_images_path:
+        eval_ds = get_ds(images_path=val_images_path, images_masks=val_annotations_path,
+                        files_path=val_files_path, image_size=image_size,
                         batch_size=batch_size, seed=seed, shuffle=False, to_cache=False,
                         color_mode=color_mode, aspect_ratio=aspect_ratio,
                         interpolation=interpolation, scale=scale, offset=offset)
@@ -409,15 +409,14 @@ def load_pascal_voc(training_path: str, training_masks_path: str, training_files
 
     if quantization_path:
         quantization_ds = get_ds(images_path=quantization_path, images_masks=None,
-                                 files_path=quantization_files_path, image_size=image_size,
-                                 batch_size=1, seed=seed, shuffle=False, to_cache=False,
-                                 color_mode=color_mode, aspect_ratio=aspect_ratio,
+                                 image_size=image_size, batch_size=1, seed=seed, shuffle=False, 
+                                 to_cache=False, color_mode=color_mode, aspect_ratio=aspect_ratio,
                                  interpolation=interpolation, scale=scale, offset=offset)
         if quantization_split:
             dataset_size = int(len(quantization_ds) * quantization_split)
             quantization_ds = quantization_ds.take(dataset_size)
-    elif training_path is not None:
-        quantization_ds = get_ds(images_path=training_path, images_masks=None,
+    elif train_images_path is not None:
+        quantization_ds = get_ds(images_path=train_images_path, images_masks=None,
                                  files_path=None, image_size=image_size,
                                  batch_size=1, seed=seed, shuffle=False, to_cache=False,
                                  color_mode=color_mode, aspect_ratio=aspect_ratio,
@@ -428,8 +427,8 @@ def load_pascal_voc(training_path: str, training_masks_path: str, training_files
     else:
         quantization_ds = None
 
-    if test_path:
-        test_ds = get_ds(images_path=test_path, images_masks=test_masks_path,
+    if test_images_path:
+        test_ds = get_ds(images_path=test_images_path, images_masks=test_annotations_path,
                          files_path=test_files_path, image_size=image_size,
                          batch_size=batch_size, seed=seed, shuffle=False, to_cache=False,
                          color_mode=color_mode, aspect_ratio=aspect_ratio,

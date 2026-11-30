@@ -14,14 +14,14 @@ from common.utils import aspect_ratio_dict, postprocess_config_dict, check_confi
                       parse_tools_section, parse_benchmarking_section, parse_mlflow_section, \
                       parse_general_section, parse_top_level, parse_prediction_section, \
                       parse_deployment_section, check_hardware_type, get_class_names_from_file, \
-                      parse_model_section
+                      parse_model_section, set_full_dataset_name
 
 
 
 def _parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictConfig = None, hardware_type: str = None) -> None:
 
 
-    legal = ["dataset_name", "class_names", "classes_file_path", "training_path", "validation_path", "validation_split", "test_path",
+    legal = ["dataset_name", "dataset_subsetname", "class_names", "classes_file_path", "training_path", "validation_path", "validation_split", "test_path",
              "quantization_path", "quantization_split", "prediction_path","check_image_files", "seed"]
 
     required = []
@@ -127,9 +127,18 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     cfg.use_case = "instance_segmentation"
     
     if cfg.model:
-        legal = ["framework", "model_path", "model_type"]
+        legal = ["framework", "model_path", "model_name", "model_type", "input_shape", "pretrained_dataset_name", "model_precision"]
         parse_model_section(cfg.model, mode=cfg.operation_mode, mode_groups=mode_groups,legal=legal, required=[])
-    
+        mode = cfg.operation_mode
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "w8a8_ptq"
+        set_full_dataset_name(cfg)
+
     # General section parsing
     if not cfg.general:
         cfg.general = DefaultMunch.fromDict({"project_name": "<unnamed>"})

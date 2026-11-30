@@ -314,7 +314,7 @@ def calculate_objdet_metrics(groundtruths_ds, detections_ds, iou_threshold=None,
         mrec = np.concatenate(([0.0], rec, [1.0]))
         mpre = np.concatenate(([1.0], pre, [0.0]))
         x = np.linspace(0, 1, 101)  # 101-point interp (COCO)
-        ap = np.trapz(np.interp(x, mrec, mpre), x)  # integrate
+        ap = np.trapezoid(np.interp(x, mrec, mpre), x)  # integrate
         #=======================================================================================================================================
         # calculate F1-score
         x = np.linspace(0, 1, 1000)

@@ -1,10 +1,13 @@
-model:
-  model_path: ../../stm32ai-modelzoo/hand_posture/st_cnn2d_handposture/ST_pretrainedmodel_custom_dataset/ST_VL53L8CX_handposture_dataset/st_cnn2d_handposture_8classes/st_cnn2d_handposture_8classes.keras     # Path to the model file to deploy
-
 operation_mode: evaluation
 
+model:
+  model_name: st_cnn2d_handposture
+  input_shape: (8, 8, 2)
+  model_precision : float32
+
 dataset:
-  dataset_name: ST_handposture_dataset
+  dataset_name: st_vl53l8cx
+  dataset_subsetname: 8classes
   class_names: [None, Like, Dislike, FlatHand, Fist, Love, BreakTime, CrossHands]
   test_path: ./datasets/ST_VL53L8CX_handposture_dataset
 
@@ -14,8 +17,8 @@ preprocessing:
   Background_distance:  120
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

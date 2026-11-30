@@ -182,7 +182,7 @@ class ICTrainer:
         args.prefetcher = not getattr(args, 'no_prefetcher', False)
         args.grad_accum_steps = max(1, getattr(args, 'grad_accum_steps', 1))
 
-        self.device = args.device
+        self.device = torch.device(args.device)
         if args.distributed:
             _logger.info(
                 'Training in distributed mode with multiple processes, 1 device per process.'

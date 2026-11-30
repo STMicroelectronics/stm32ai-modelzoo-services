@@ -1,15 +1,17 @@
-model:
-   model_type: heatmaps_spe
-   model_path: ../../stm32ai-modelzoo/pose_estimation/movenet/ST_pretrainedmodel_custom_dataset/custom_coco_person_17kpts/st_movenet_lightning_a100_heatmaps_192/st_movenet_lightning_a100_heatmaps_192.keras
-
 operation_mode: chain_eqe
 
+model:
+   model_type: heatmaps_spe
+   model_name: st_movenet_lightning_a100_heatmaps
+   input_shape: (192, 192, 3)
+   final_activation: softmax
+
 dataset:
-   dataset_name: coco
+   dataset_name: custom_coco
+   dataset_subsetname: person_17kpts
    keypoints: 17
    test_path: ./datasets/coco_val_single_pose
    quantization_path: ./datasets/coco_quant_single_pose
-
 
 preprocessing:
    rescaling:
@@ -30,8 +32,8 @@ quantization:
    granularity: per_tensor
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

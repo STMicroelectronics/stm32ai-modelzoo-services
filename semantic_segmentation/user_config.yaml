@@ -5,32 +5,30 @@ general:
   global_seed: 127
   display_figures: False
 
+operation_mode: chain_tqeb
+
 model:
-  model_type: deeplab
-  model_name: st_deeplabv3_mnv2_a050_s16_asppv2
-  input_shape: (416, 416, 3)
-
-operation_mode: chain_tqe
+   model_type: deeplab
+   model_name: st_deeplabv3_mnv2_a050_s16_asppv2
+   input_shape: (416, 416, 3)
+   pretrained : True
+   
 dataset:
-  dataset_name: person_coco_2017_pascal_voc_2012
-  class_names: [ "background","person" ]
-  training_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
-  training_masks_path: ./datasets/person_COCO2017_VOC2012/SegmentationClass
-  training_files_path: ./datasets/person_COCO2017_VOC2012/ImageSets/Segmentation/train.txt
+  dataset_name: coco_voc
+  dataset_subsetname: person
+  class_names: ["background", "person"]
 
-  validation_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
-  validation_masks_path: ./datasets/person_COCO2017_VOC2012/SegmentationClass
-  validation_files_path: ./datasets/person_COCO2017_VOC2012/ImageSets/Segmentation/val.txt
+
+  train_images_path: /local/data/seg_validation_dataset/images/
+  train_annotations_path: /local/data/seg_validation_dataset/masks/
+  train_files_path: /local/data/seg_validation_dataset/trainaug_nano.txt
+
+  val_images_path: /local/data/seg_validation_dataset/images/
+  val_annotations_path: /local/data/seg_validation_dataset/masks/
+  val_files_path: /local/data/seg_validation_dataset/trainaug_nano.txt
   validation_split: 
   
-  test_path: 
-  test_masks_path: 
-  test_files_path: 
-  
-  quantization_path: 
-  quantization_masks_path:
-  quantization_files_path:
-  quantization_split: 0.2
+  quantization_path: /local/data/seg_validation_dataset/images/
   
 preprocessing:
   rescaling: {scale: 1/127.5, offset: -1}
@@ -46,9 +44,6 @@ data_augmentation:
     factor: 0.4
   random_brightness:
     factor: 0.3
-  random_periodic_resizing:
-    image_sizes: [[256, 256], [320,320], [512, 512]]
-    period: 10
 
 training:
   dropout: 0.6
@@ -71,11 +66,12 @@ training:
       patience: 60
 
 quantization:
-   quantizer: TFlite_converter
-   quantization_type: PTQ
-   quantization_input_type: uint8
-   quantization_output_type: float
-   export_dir: quantized_models
+  quantizer: onnx_quantizer
+  quantization_type: PTQ
+  target_opset: 21 #17
+  granularity: per_channel   # per_tensor
+  optimize: False   # can be True if per_tensor
+  export_dir: quantized_models
 
 
 tools:
@@ -89,8 +85,8 @@ benchmarking:
    board: STM32MP257F-EV1
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -1125,7 +1125,7 @@ class CliParameters(typing.NamedTuple):
         If one data type is given, it will be applied for all outputs
     """
 
-    target: Optional[str] = None
+    target: Optional[str] = 'stm32f4'
     """ Optional: Defines a serie which will be used to calculate more accurate memory footprint. Defaults to "stm32f4" """
 
     series: str = 'stm32f4'
@@ -1411,6 +1411,9 @@ class BenchmarkResult(typing.NamedTuple):
     external_ram_consumption: int
     internal_flash_consumption: int
     external_flash_consumption: int
+    hsp_exec_time_ms: Optional[int] = None
+    npu_exec_time_ms: Optional[int] = None
+    cpu_exec_time_ms: Optional[int] = None
 
     def __str__(self) -> str:
         data = self._asdict()

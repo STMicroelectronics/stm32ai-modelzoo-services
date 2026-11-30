@@ -16,7 +16,9 @@ os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 
 import tensorflow as tf
+import numpy as np
 from omegaconf import DictConfig
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import argparse
 from clearml import Task
@@ -32,7 +34,22 @@ from common.evaluation import gen_load_val
 from common.prediction import gen_load_val_predict
 from audio_event_detection.tf.src.utils import get_config, AED_CUSTOM_OBJECTS
 from audio_event_detection.tf.src.deployment import deploy
+from common.quantization import quantization_dataset_search
+from audio_event_detection.tf.src.utils import get_config
 
+
+def extract_aed_score(metric_value) -> float:
+    """
+      Post-processes the evaluation metric based on the use case.
+      For AED (Audio Event Detection) reports only clip_level_accuracy.
+
+      Args:
+          metric_value (float): The semantic segmentation evaluation metric. 
+      Returns:
+          selected_metric (float): The processed evaluation metric value. Choice is average mIoU
+    """
+    selected_metric = metric_value[1] # 0 -> patch_level_accuracy, 1 -> clip_level_accuracy if available
+    return selected_metric
 
 
 def _process_mode(mode: str = None, cfg: DictConfig = None) -> None:
@@ -58,10 +75,11 @@ def _process_mode(mode: str = None, cfg: DictConfig = None) -> None:
     # # Connect to STM32Cube.AI Developer Cloud if needed
     if cfg.tools and cfg.tools.stedgeai and cfg.tools.stedgeai.on_cloud:
         credentials = _get_credentials()
+    else:
+        credentials = None
 
     # Get model
     model = get_model(cfg=cfg)
-    saved_model_dir = os.path.join(cfg.output_dir, cfg.general.saved_models_dir)
 
     # Get dataloaders
     if mode not in ["benchmarking", "deployment"]:
@@ -87,19 +105,39 @@ def _process_mode(mode: str = None, cfg: DictConfig = None) -> None:
                                   model=model, 
                                   dataloaders=dataloaders)
         evaluator.evaluate()
+        print("[INFO] evaluation complete")
 
+    elif mode == 'quantization':
+        if cfg.quantization.operating_mode == 'calib_dataset_search':
+            search_params = cfg.quantization.calib_dataset_search_parameters
+            print(f"[INFO] Starting calibration dataset search "
+                  f"output: {search_params.created_dataset_path}")
+                  
+            quantization_dataset_search(
+                                 cfg=cfg,
+                                 model=model,
+                                 dataloaders=dataloaders,
+                                 get_dataloaders=get_dataloaders,
+                                 get_quantizer=get_quantizer,
+                                 get_evaluator=get_evaluator,
+                                 flex=search_params.flex_parameters,
+                                 score_fn=extract_aed_score,
+                                 metric="clip_acc")
+
+            print("[INFO] quantization dataset search complete")
+        else:
+            quantizer = get_quantizer(cfg=cfg,
+                                    model=model,
+                                    dataloaders=dataloaders)
+            quantized_model = quantizer.quantize()
+            print("[INFO] quantization complete")
+    
     elif mode == 'deployment':
         deploy(cfg=cfg, model_path_to_deploy=model.model_path)
         print('[INFO] : Deployment complete.')
         if cfg.deployment.hardware_setup.board == "STM32N6570-DK":
             print('[INFO] : If using STM32N6570-DK, please toggle the boot switches to the left and power cycle the board.')
         
-    elif mode == 'quantization':
-        quantizer = get_quantizer(cfg=cfg, 
-                                  model=model, 
-                                  dataloaders=dataloaders)
-        quantized_model = quantizer.quantize()
-
     elif mode == 'prediction':
         gen_load_val_predict(cfg=cfg, model=model)
         os.chdir(os.path.dirname(os.path.realpath(__file__)))
@@ -107,9 +145,10 @@ def _process_mode(mode: str = None, cfg: DictConfig = None) -> None:
                                   model=model, 
                                   dataloaders=dataloaders)
         predictor.predict()
+        print("[INFO] prediction complete")
         
     elif mode == 'benchmarking':
-        benchmark(cfg=cfg,model_path_to_benchmark=model.model_path, custom_objects=AED_CUSTOM_OBJECTS)
+        benchmark(cfg=cfg,model_path_to_benchmark=model.model_path, custom_objects=AED_CUSTOM_OBJECTS, credentials=credentials)
 
     elif mode == 'chain_tqe':
         # We only have 1 trainer, add it to config in case it wasn't present in the YAML
@@ -218,7 +257,7 @@ def _process_mode(mode: str = None, cfg: DictConfig = None) -> None:
 
     # ClearML
     if get_active_config_file() is not None: 
-        print(f"[INFO] : ClearML task connection")
+        print("[INFO] : ClearML task connection")
         task = Task.current_task()
         task.connect(cfg)
 
@@ -264,9 +303,9 @@ def _fw_agnostic_initializations(cfg: DictConfig = None) -> DictConfig:
     mlflow_ini(cfg)
 
     # Check if there's a valid ClearML configuration file and initialize ClearML
-    print(f"[INFO] : ClearML config check")
+    print("[INFO] : ClearML config check")
     if get_active_config_file() is not None:
-        print(f"[INFO] : ClearML initialization and configuration")
+        print("[INFO] : ClearML initialization and configuration")
         task = Task.init(project_name=cfg.general.project_name,
                          task_name='aed_modelzoo_task')
         task.connect_configuration(name=cfg.operation_mode, 

@@ -28,7 +28,8 @@ import os
 from collections.abc import MutableMapping
 import packaging.version
 from loguru import logger
-
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
+import mlflow
 import torch
 
 from object_detection.pt.src.utils.yolod import is_main_process
@@ -44,7 +45,7 @@ class MlflowLogger:
                 "MLflow Logging requires mlflow and python-dotenv to be installed. "
                 "Run `pip install mlflow python-dotenv`.")
 
-        import mlflow
+
         from dotenv import find_dotenv, load_dotenv
         load_dotenv(find_dotenv())
         self.ENV_VARS_TRUE_VALUES = {"1", "ON", "YES", "TRUE"}

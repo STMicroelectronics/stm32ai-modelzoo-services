@@ -12,8 +12,9 @@ from typing import Any
 from common.model_utils.torch_utils import load_pretrained_weights
 from common.registries.model_registry import MODEL_WRAPPER_REGISTRY
 from common.utils import LOGGER
-from object_detection.pt.src.models.checkpoints import (CHECKPOINT_STORAGE_URL,
-                                                        model_checkpoints)
+from common.utils.models_utils import get_model_key
+from object_detection.pt.wrappers.models.checkpoints import (CHECKPOINT_STORAGE_URL_OD,
+                                                        MODEL_CHECKPOINTS)
 from object_detection.pt.src.models.yolod.detection.detectors.yolod_nano import YOLODNano
 from object_detection.pt.src.models.yolod.detection.detectors.yolod_tiny import YOLODTiny
 from object_detection.pt.src.models.yolod.detection.detectors.styolo_pico import STYOLOPico
@@ -26,7 +27,7 @@ def load_checkpoint_od(model, cfg):
     """
     Load pretrained weights into an already-defined model.
     """
-    pretrained_dataset = cfg.model.pretrained_dataset.lower()
+    pretrained_dataset_name = cfg.model.pretrained_dataset_name.lower()
     model_name = cfg.model.model_name
 
     # Direct model path — highest priority
@@ -36,19 +37,19 @@ def load_checkpoint_od(model, cfg):
         print(f"Loaded {model_name} pretrained on model_path you provided")
         return model
 
-    elif pretrained_dataset == 'coco' or pretrained_dataset == 'coco_person':
-        checkpoint_key = f"{model_name}_dataset{pretrained_dataset}_res{cfg.model.pretrained_input_shape[-1]}"
-        if checkpoint_key not in model_checkpoints:
+    elif pretrained_dataset_name == 'coco' or pretrained_dataset_name == 'coco_person':
+        checkpoint_key = get_model_key(cfg=cfg)
+        if checkpoint_key not in MODEL_CHECKPOINTS:
             print(f"No checkpoint found for {checkpoint_key}")
             return model
-        ckpt_path = urljoin(CHECKPOINT_STORAGE_URL + "/", model_checkpoints[checkpoint_key])
+        ckpt_path = urljoin(CHECKPOINT_STORAGE_URL_OD, MODEL_CHECKPOINTS[checkpoint_key])
         model = load_pretrained_weights(model, str(ckpt_path))
-        print(f"Loaded {model_name} pretrained on {pretrained_dataset}")
+        print(f"Loaded {model_name} pretrained on {pretrained_dataset_name}")
         return model
     elif cfg.model.pretrained:  
-        if cfg.model.pretrained_dataset == 'coco': 
-            checkpoint_key = f'{cfg.model.model_name}_dataset{cfg.model.pretrained_dataset}_res{cfg.model.pretrained_input_shape[-1]}'
-            ckpt_path = str(Path(CHECKPOINT_STORAGE_URL, model_checkpoints[checkpoint_key]))
+        if cfg.model.pretrained_dataset_name == 'coco': 
+            checkpoint_key = get_model_key(cfg=cfg)
+            ckpt_path = str(Path(CHECKPOINT_STORAGE_URL_OD, MODEL_CHECKPOINTS[checkpoint_key]))
             model = load_pretrained_weights(model, ckpt_path, device='cuda')
         return model
     else : 

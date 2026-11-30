@@ -21,6 +21,7 @@
             {
                 "series" : ["stm32h7"],
                 "lib_dir":  "Middlewares/ST/AI/Lib/GCC/STM32H7/",
+                "neuralart_dir": "Middlewares/ST/AI/Npu/ll_aton",
                 "core_flags": "-mthumb -mcpu=cortex-m7 -mfpu=fpv5-d16 -mtune=cortex-m7 -mfloat-abi=hard"
             },
             {

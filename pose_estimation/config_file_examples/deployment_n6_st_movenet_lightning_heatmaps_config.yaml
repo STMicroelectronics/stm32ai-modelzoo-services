@@ -1,9 +1,12 @@
-model:
-   model_type: heatmaps_spe # heatmaps_spe, yolo_mpe
-   # path to a `.tflite` or `.onnx` file.
-   model_path: ../../stm32ai-modelzoo/pose_estimation/movenet/ST_pretrainedmodel_custom_dataset/custom_coco_person_17kpts/st_movenet_lightning_a100_heatmaps_192/st_movenet_lightning_a100_heatmaps_192_int8.tflite
-
 operation_mode: deployment
+
+model:
+   model_type: heatmaps_spe
+   model_name: st_movenet_lightning_a100_heatmaps
+   input_shape: (192, 192, 3)
+   final_activation: softmax
+   pretrained_dataset_name: custom_coco_person_17kpts
+   model_precision: w8a8_ptq
 
 dataset:
    class_names: [person]
@@ -21,8 +24,8 @@ tools:
    stedgeai:
       optimization: balanced
       on_cloud: False
-      path_to_stedgeai: C:/ST/STEdgeAI/4.0/Utilities/windows/stedgeai.exe
-   path_to_cubeIDE: C:/ST/STM32CubeIDE_1.17.0/STM32CubeIDE/stm32cubeide.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 deployment:
    c_project_path: ../application_code/pose_estimation/STM32N6/
@@ -34,7 +37,7 @@ deployment:
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns

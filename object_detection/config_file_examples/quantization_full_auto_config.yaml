@@ -8,14 +8,16 @@ operation_mode: quantization
 
 model:
   model_type: st_yololcv1
-  model_path: ../../stm32ai-modelzoo/object_detection/st_yololcv1/ST_pretrainedmodel_public_dataset/coco_2017_person/st_yololcv1_192/st_yololcv1_192.keras
+  model_name: st_yololcv1
+  input_shape: (192,192,3)
 
 dataset:
   dataset_name: coco
-  format: tfs
+  dataset_subsetname: person
+  format: darknet_yolo
   class_names: [person]
-  test_images_path: /local/data/mini_od_person/tfs/test/images
-  test_annotations_path: /local/data/mini_od_person/tfs/test/annotations
+  test_images_path: /local/data/mini_od_person/test/images
+  test_annotations_path: /local/data/mini_od_person/test/annotations
   quantization_path: ./datasets/od_coco_2017_person/quantization
 
 preprocessing:
@@ -28,14 +30,12 @@ preprocessing:
   color_mode: rgb
 
 quantization:
-  operating_mode: full_auto
+  operating_mode: full_auto_w4w8a8
   quantizer: Onnx_quantizer
   quantization_type: PTQ
   target_opset: 21
   granularity: per_channel
   export_dir: quantized_models
-  quantization_input_type: uint8
-  quantization_output_type: float
   onnx_quant_parameters:
     weightType: Int8
     activType: Int8
@@ -55,8 +55,8 @@ postprocessing:
   max_detection_boxes: 100
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

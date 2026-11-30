@@ -343,11 +343,11 @@ def main(configs: DictConfig) -> None:
                              cfg.coco_format.export_dir)
 
     # Converts Pascal VOC dataset to Yolo Darknet format
-    elif cfg.dataset.format == "pascal_voc_format":
-        convert_voc_to_yolo(cfg.pascal_voc_format.xml_files_path, 
-                            cfg.pascal_voc_format.images_path,
+    elif cfg.dataset.format == "voc_format":
+        convert_voc_to_yolo(cfg.voc_format.xml_files_path, 
+                            cfg.voc_format.images_path,
                             cfg.dataset.class_names, 
-                            cfg.pascal_voc_format.export_dir)
+                            cfg.voc_format.export_dir)
     # Converts KITTI dataset to Yolo Darknet format
     elif cfg.dataset.format == "kitti_format":
         convert_kitti_to_yolo(cfg.kitti_format.annotations_dir,
@@ -356,7 +356,7 @@ def main(configs: DictConfig) -> None:
                               cfg.kitti_format.export_dir)
     else:
         print("Please make sure that you selected one of the following formats: {}, {}".format("coco_format",
-                                                                                               "pascal_voc_format"))
+                                                                                               "voc_format"))
         print("Exiting the script...")
         sys.exit()
 

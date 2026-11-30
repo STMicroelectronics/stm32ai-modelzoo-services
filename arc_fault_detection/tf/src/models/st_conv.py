@@ -10,7 +10,7 @@
 from tensorflow import keras
 from tensorflow.keras import layers
 
-def get_st_conv(input_shape: tuple[int] = (4,256, 1), num_classes: int = 2):
+def get_st_conv(input_shape: tuple[int] = (4,256, 1), num_classes: int = 2, **kwargs):
     """
     Build the convolutional Arc Fault Detection model.
 

@@ -1,11 +1,15 @@
-model:
-   model_path: ../../stm32ai-modelzoo/pose_estimation/headlandmarks/Public_pretrainedmodel_custom_dataset/custom_dataset_head_468kpts/facelandmarksv1_192_int8.onnx
-   model_type: head_spe
 
 operation_mode: prediction
 
+model:
+   model_type: head_spe
+   model_name: facelandmarksv1
+   input_shape: (3, 192, 192)
+   model_precision: w8a8_ptq
+
 dataset:
-   dataset_name: coco
+   dataset_name: custom_dataset
+   dataset_subsetname: head_468kpts
    class_names: [head]
    keypoints: 468
    prediction_path: ./datasets/coco_test_single_pose
@@ -23,8 +27,8 @@ postprocessing:
    kpts_conf_thresh: 0.15
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

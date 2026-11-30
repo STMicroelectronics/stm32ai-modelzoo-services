@@ -16,6 +16,7 @@ __all__ = [
             "evaluation", 
             "data_augmentation",
             "deployment",
+            "compression",
 ]
 
 

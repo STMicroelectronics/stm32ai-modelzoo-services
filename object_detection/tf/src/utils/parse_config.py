@@ -21,7 +21,8 @@ from hydra.core.hydra_config import HydraConfig
 from common.utils import postprocess_config_dict, check_config_attributes, parse_tools_section, parse_benchmarking_section, \
                       parse_mlflow_section, parse_top_level, parse_general_section, parse_quantization_section, \
                       parse_training_section, parse_prediction_section, parse_deployment_section, check_hardware_type, \
-                      parse_evaluation_section, get_class_names_from_file, check_attributes, parse_compression_section, parse_model_section
+                      parse_evaluation_section, get_class_names_from_file, check_attributes, parse_model_section, set_full_dataset_name
+
 
 def parse_dataset_section(cfg: DictConfig, mode: str = None,
                           mode_groups: DictConfig = None,
@@ -31,10 +32,11 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None,
     legal = [
         "format",
         "dataset_name",
+        "dataset_subsetname", 
         "class_names",
         "download_data",
         "exclude_unlabeled",
-        "max_detections",
+        "max_gt",
         "train_images_path",
         "val_images_path",
         "test_images_path",
@@ -54,10 +56,8 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None,
         "quantization_split",
         "seed"
     ]
-
-    legal_pt = ["seed", "num_workers", "multiscale_range", "random_size", "data_dir", 
-                "test_annotations_path", "test_images_path", "prediction_path", 
-                "quantization_split", "quantization_path", "mosaic_prob", "mixup_prob", "hsv_prob", 
+    legal_pt = ["seed", "num_workers", "multiscale_range", "random_size",  
+                "mosaic_prob", "mixup_prob", "hsv_prob", 
                 "flip_prob", "degrees", "translate", "mosaic_scale", "enable_mixup", 
                 "mixup_scale", "shear"]
     legal = legal + legal_pt
@@ -66,7 +66,7 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None,
     one_or_more = []
 
     # Define required fields based on mode
-    if mode in mode_groups.training:
+    if mode in (mode_groups.training + mode_groups.compression):
         required += ["format"]
     elif mode in mode_groups.evaluation:
         required += ["format"]
@@ -86,43 +86,11 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None,
         return len(image_files) > 0
 
     # Enforce dataset.format presence if mode is in training and evaluation group
-    if mode in mode_groups.training:
+    if mode in (mode_groups.training + mode_groups.compression):
         fmt = getattr(cfg, "format", None)
         if not (isinstance(fmt, str) and fmt.strip() != ""):
             raise ValueError(f"In training mode, dataset.format must be defined and non-empty. Got: {fmt}")
         dataset_format = fmt.lower()
-
-        # Additional check for 'tfs' format
-        if dataset_format == "tfs":
-            if not getattr(cfg, "train_images_path", None):
-                raise ValueError("For TFS format, 'train_images_path' must be defined in dataset section.")
-            if not getattr(cfg, "train_annotations_path", None):
-                raise ValueError("For tfs format, 'train_annotations_path' must be defined in dataset section.")
-
-            train_images_path = getattr(cfg, "train_images_path", None)
-            train_annotations_path = getattr(cfg, "train_annotations_path", None)
-            # Helper to find matching .jpg and .tfs files
-            def _check_tfs_pairs(images_dir_path, annotations_dir_path):
-                jpg_files = set(os.path.splitext(f)[0] for f in os.listdir(images_dir_path) if f.lower().endswith(".jpg"))
-                tfs_files = set(os.path.splitext(f)[0] for f in os.listdir(annotations_dir_path) if f.lower().endswith(".tfs"))
-                missing_pairs = jpg_files.symmetric_difference(tfs_files)
-                return missing_pairs
-
-            missing_pairs = _check_tfs_pairs(train_images_path, train_annotations_path)
-            if missing_pairs:
-                warnings.warn(f"'train images and annotations directories must contain matching .jpg and .tfs files for each sample. \n Missing pairs: {missing_pairs}",
-                    UserWarning)
-                
-            # Optional check for test_path
-            val_images_path = getattr(cfg, "val_images_path", None)
-            val_annotations_path = getattr(cfg, "val_annotations_path", None)
-            if val_images_path is not None:
-                if not os.path.isdir(val_images_path):
-                    warnings.warn(f"'val_images_path' directory '{val_images_path}' does not exist or is not a directory.")
-                else:
-                    missing_pairs_test = _check_tfs_pairs(val_images_path, val_annotations_path)
-                    if missing_pairs_test:
-                        warnings.warn(f"'val_images_path' and 'val_annotations_path' directories does not have matching .jpg and .tfs files for each sample. \n Missing pairs: {missing_pairs_test}")
 
         if dataset_format == "coco":
             # Check required paths
@@ -161,7 +129,7 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None,
             if test_annotations_path is not None and not (os.path.isfile(test_annotations_path) and test_annotations_path.lower().endswith(".json")):
                 warnings.warn(f"Test annotations path '{test_annotations_path}' is missing or not a valid JSON file.")        
 
-        elif dataset_format == "pascal_voc":
+        elif dataset_format == "voc":
             # Required source paths
             if not getattr(cfg, "train_images_path", None):
                 raise ValueError("For Pascal VOC format, 'train_images_path' must be defined in dataset section.")
@@ -248,10 +216,10 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None,
             # Optional explicit validation
             val_images_path = getattr(cfg, "val_images_path", None)
             val_annotations_path = getattr(cfg, "val_annotations_path", None)
-            if (val_images_path is None) ^ (val_annotations_path is None):
-                raise ValueError(
-                    "For Darknet YOLO format, if one of 'val_images_path' or 'val_annotations_path' is defined, "
-                    "the other must also be defined."
+            if (val_images_path is None):
+                warnings.warn(
+                    f"Validation images path '{val_images_path}' is missing or does not contain images.",
+                    UserWarning,
                 )
             if val_images_path and not os.path.isdir(val_images_path):
                 raise ValueError("For Darknet YOLO format, 'val_images_path' must point to a valid directory.")
@@ -263,24 +231,12 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None,
                 test_images_path = getattr(cfg, "test_images_path", None)
                 test_annotations_path = getattr(cfg, "test_annotations_path", None)
 
-                if not test_images_path or not os.path.isdir(test_images_path):
-                    raise ValueError("For Darknet YOLO format in evaluation mode, 'test_images_path' must be defined and point to a valid directory.")
+                if not test_images_path:
+                    warnings.warn("test_images_path is not defined")
 
-                if not test_annotations_path or not os.path.isdir(test_annotations_path):
-                    raise ValueError("For Darknet YOLO format in evaluation mode, 'test_annotations_path' must be defined and point to a valid directory.")
-            else:
-                # Optional explicit test for non-evaluation modes
-                test_images_path = getattr(cfg, "test_images_path", None)
-                test_annotations_path = getattr(cfg, "test_annotations_path", None)
-                if (test_images_path is None) ^ (test_annotations_path is None):
-                    raise ValueError(
-                        "For Darknet YOLO format, if one of 'test_images_path' or 'test_annotations_path' is defined, "
-                        "the other must also be defined."
-                    )
-                if test_images_path and not os.path.isdir(test_images_path):
-                    raise ValueError("For Darknet YOLO format, 'test_images_path' must point to a valid directory.")
                 if test_annotations_path and not os.path.isdir(test_annotations_path):
-                    raise ValueError("For Darknet YOLO format, 'test_annotations_path' must point to a valid directory.")
+                    raise ValueError("For Darknet YOLO format in evaluation mode, 'test_annotations_path' must point to a valid directory.")
+
 
         else:
             # For now, do not support KITTI or other formats
@@ -323,6 +279,9 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None,
     # Set default values for optional attributes if missing
     #if not getattr(cfg, "dataset_name", None):
     #    cfg.dataset_name = "unnamed"
+    # Image-only modes still need a dataset wrapper to build their dataloader.
+    if mode in ("prediction", "quantization", "chain_qb", "chain_qd") and not getattr(cfg, "dataset_name", None):
+        cfg.dataset_name = "custom"
     if not getattr(cfg, "validation_split", None):
         cfg.validation_split = 0.2
     if not getattr(cfg, "seed", None):
@@ -330,9 +289,9 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None,
     if not hasattr(cfg, "download_data"):
         cfg.download_data = False
     if not hasattr(cfg, "exclude_unlabeled"):
-        cfg.exclude_unlabeled = True
-    if not hasattr(cfg, "max_detections"):
-        cfg.max_detections = 20
+        cfg.exclude_unlabeled = False
+    if not hasattr(cfg, "max_gt"):
+        cfg.max_gt = 20
 
     # Validate validation_split value
     if cfg.validation_split:
@@ -435,7 +394,7 @@ def _parse_postprocessing_section(cfg: DictConfig, model_type: str) -> None:
     # cfg: 'postprocessing' section of the configuration file
 
     legal = ["confidence_thresh", "NMS_thresh", "IoU_eval_thresh", "yolo_anchors", "plot_metrics",
-             'max_detection_boxes', 'crop_stretch_percents']
+             'max_detection_boxes']
     required = ["confidence_thresh", "NMS_thresh", "IoU_eval_thresh"]
     check_config_attributes(cfg, specs={"legal": legal, "all": required}, section="postprocessing")
 
@@ -451,7 +410,7 @@ def _parse_postprocessing_section(cfg: DictConfig, model_type: str) -> None:
         cfg.yolo_anchors = [0.5, 0.5]
     elif not cfg.yolo_anchors:
         cfg.yolo_anchors = [0.076023, 0.258508, 0.163031, 0.413531, 0.234769, 0.702585, 0.427054, 0.715892, 0.748154, 0.857092]
-    print("cfg.yolo_anchors:",cfg.yolo_anchors)
+
     # Check the YOLO anchors syntax and convert to a numpy array
     if len(cfg.yolo_anchors) % 2 != 0:
         raise ValueError("\nThe Yolo anchors list should contain an even number of floats.\n"
@@ -486,8 +445,8 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     # Top level section parsing
     cfg = DefaultMunch.fromDict(config_dict)
     mode_groups = DefaultMunch.fromDict({
-        "training": ["training", "chain_tqeb", "chain_tqe"],
-        "evaluation": ["evaluation", "chain_tqeb", "chain_tqe", "chain_eqe", "chain_eqeb"],
+        "training": ["training", "chain_tqeb", "chain_tqe", "model_search"],
+        "evaluation": ["evaluation", "chain_tqeb", "chain_tqe", "chain_eqe", "chain_eqeb", "model_search"],
         "quantization": ["quantization", "chain_tqeb", "chain_tqe", "chain_eqe",
                          "chain_qb", "chain_eqeb", "chain_qd"],
         "benchmarking": ["benchmarking", "chain_tqeb", "chain_qb", "chain_eqeb"],
@@ -509,26 +468,28 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     cfg.use_case = "object_detection"
     if cfg.model:
         legal = ["framework", "model_path", "model_name", "pretrained", "input_shape",
-                 "depth_mul", "width_mul", "model_type"]
-        
-        legal_pt = ["pretrained_dataset", "pretrained_input_shape", "depthwise", "num_classes", "depth", "width", "act", "in_channels", 
-                    "out_features", "width_mult"]
-        
-        
+                 "depth_mult", "width_mult", "model_type", "pretrained_dataset_name", "model_precision"]
+        legal_pt = ["pretrained_input_shape", "depthwise", "num_classes", "depth", "width", "act"]
         
         legal = legal + legal_pt 
         required=["model_type"]
         parse_model_section(cfg.model, mode=cfg.operation_mode, mode_groups=mode_groups, legal=legal, required=required)
+        mode = cfg.operation_mode
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization + mode_groups.compression):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "w8a8_ptq"
+        set_full_dataset_name(cfg)
+
     # General section parsing
     if not cfg.general:
         cfg.general = DefaultMunch.fromDict({})
     legal = ["project_name", "logs_dir", "saved_models_dir", "deterministic_ops",
             "display_figures", "global_seed", "gpu_memory_limit", "num_threads_tflite"]
-    
-    legal_pt = [
-    "saved_models_dir", "resume_training","start_epoch",
-    "fp16","occupy","logger","global_seed"]
-    
+    legal_pt = ["logger"]
     legal = legal + legal_pt
     required = []
     parse_general_section(cfg.general, 
@@ -556,28 +517,20 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
                                 mode=cfg.operation_mode)
 
     # Data augmentation section parsing
-    if cfg.operation_mode in mode_groups.training:
+    if cfg.operation_mode in (mode_groups.training + mode_groups.compression):
         if cfg.data_augmentation or cfg.custom_data_augmentation:
             parse_data_augmentation_section(cfg)
 
-    # Compression section parsing
-    if cfg.operation_mode in mode_groups.compression:
-        legal = ["factor", "strong_optimization"]
-        parse_compression_section(cfg.compression,
-                                   legal=legal)
-
     # Training section parsing
-    if cfg.operation_mode in mode_groups.training:
+    if cfg.operation_mode in (mode_groups.training + mode_groups.compression):
         model_path_used = bool(cfg.model.model_path)
         model_type_used = bool(cfg.model.model_type)
         legal = ["batch_size", "epochs", "optimizer", "dropout", "frozen_layers",
-                "callbacks", "resume_training", "dryrun"]
-        
-        legal_pt = ["trainer_name", "batch_size", "warmup_epochs", "max_epoch", "warmup_lr", "min_lr_ratio", 
-         "basic_lr_per_img", "scheduler", "no_aug_epochs", "ema", "weight_decay", 
-         "momentum", "print_interval", "eval_interval", "save_history_ckpt", "validation_epochs", 
-         "lr","base_net_lr", "extra_layers_lr", "gamma", "scheduler","t_max", "resume_training_from", "start_epoch", "fp16"]
-  
+                "callbacks", "resume_training", "dryrun", "start_epoch"]
+        legal_pt = ["trainer_name", "warmup_epochs", "max_epoch", "warmup_lr", "min_lr_ratio", 
+                   "basic_lr_per_img", "scheduler", "no_aug_epochs", "ema", "weight_decay", 
+                   "momentum", "print_interval", "eval_interval", "save_history_ckpt", "validation_epochs", 
+                   "lr","base_net_lr", "extra_layers_lr", "gamma", "scheduler","t_max", "resume_training_from", "fp16"]
         legal = legal + legal_pt
 
         parse_training_section(cfg.training,
@@ -597,12 +550,31 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     if cfg.operation_mode in mode_groups.quantization:
         legal = ["quantizer", "quantization_type", "quantization_input_type", "quantization_output_type", "granularity",
                  "export_dir", "optimize", "target_opset", "operating_mode",
-                 "onnx_quant_parameters", "onnx_extra_options", "iterative_quant_parameters"]
+                 "onnx_quant_parameters", "onnx_extra_options", "iterative_quant_parameters", "calib_dataset_search_parameters"]
+
         parse_quantization_section(cfg.quantization,
                                    legal=legal)
 
+        if cfg.quantization.operating_mode == "calib_dataset_search":
+          search_params = cfg.quantization.calib_dataset_search_parameters
+          if search_params is None or \
+            search_params.created_dataset_path is None or \
+            search_params.flex_parameters is None:
+              raise ValueError(
+                  "cfg.quantization.operating_mode is 'calib_dataset_search' but "
+                  "'calib_dataset_search_parameters' is missing from the config. "
+                  "Please add a 'quantization.calib_dataset_search_parameters' section "
+                  "with 'created_dataset_path' and 'flex_parameters' to your yaml file."
+              )
+
+
     # Evaluation section parsing
-    if cfg.operation_mode in mode_groups.evaluation:
+    # in case operation_mode is 'quantization' and quantization operating_mode is 'full_auto', evaluation section is needed
+    if cfg.operation_mode == "quantization" and cfg.quantization:
+        extended_evaluation_group = True if 'full_auto' in cfg.quantization.operating_mode or 'calib_dataset_search' in cfg.quantization.operating_mode else False
+    else: extended_evaluation_group = False        
+                
+    if cfg.operation_mode in mode_groups.evaluation or extended_evaluation_group:
         if not "evaluation" in cfg:
             cfg.evaluation = DefaultMunch.fromDict({})
         legal = ["gen_npy_input", "gen_npy_output", "npy_in_name", "npy_out_name", "target", 

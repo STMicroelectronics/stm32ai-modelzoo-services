@@ -7,13 +7,13 @@ general:
   gpu_memory_limit: 4
   deterministic_ops: True
 
-model:
-  model_name: st_conv
-  input_shape: (1,512,1)
-
 operation_mode: training
 #choices=['benchmarking', 'evaluation', 'training', 'quantization', 'prediction',
 #        'chain_tb','chain_tbqeb','chain_tqe','chain_eqe','chain_qb','chain_eqeb']
+
+model:
+  model_name: st_conv_time
+  input_shape: (1,512,1)
 
 dataset:
   dataset_name: afd_test_bench  # AFD dataset name
@@ -35,9 +35,9 @@ preprocessing:
   time_domain: True
 
 training:
-  initialize_parameters_from: ../../stm32ai-modelzoo/arc_fault_detection/st_conv/ST_pretrainedmodel_custom_dataset/afd_test_bench_dataset/st_conv_time_4channels_512/st_conv_time_4channels_512.keras
+  initialize_parameters_from:
   batch_size: 256
-  epochs: 40
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.01
@@ -55,8 +55,8 @@ training:
       patience: 70
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

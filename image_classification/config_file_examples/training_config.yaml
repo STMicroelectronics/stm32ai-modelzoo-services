@@ -14,9 +14,9 @@ model:
    pretrained: True
 
 dataset:
-   dataset_name: tf_flowers
-   class_names: [daisy, dandelion, roses, sunflowers, tulips]
-   training_path: ./datasets/flower_photos
+   dataset_name: food101
+   classes_file_path: ./datasets/labels_food101.txt
+   training_path: /local/datasets/ic_food101_official/train
    validation_path:
    validation_split: 0.15
    test_path:
@@ -48,7 +48,7 @@ data_augmentation:
 
 training:
    batch_size: 64
-   epochs: 200
+   epochs: 2
    dropout: 0.3
    optimizer:
       Adam:
@@ -63,8 +63,8 @@ training:
          patience: 40
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

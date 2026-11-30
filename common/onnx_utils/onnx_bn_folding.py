@@ -13,7 +13,7 @@ import numpy as np
 from collections import defaultdict
 import logging
 
-import tf2onnx
+#import tf2onnx
 import tensorflow as tf
 
 
@@ -83,20 +83,20 @@ def _fold_batch_norm_node(bn_node, graph, nodes_to_remove, nodes_to_add, initial
     if preceding_node and preceding_node.op_type in ["Conv", "Gemm"]:
         print(f"Folding BatchNormalization node {bn_node.name} into preceding layer {preceding_node.name}.")
         _fold_batch_norm_into_layer(bn_node, preceding_node, nodes_to_remove, nodes_to_add, "backward", initializer_dict)
+        # Update connections: Replace BatchNormalization's output with the preceding node's output
+        _update_connections(graph, bn_node, preceding_node)
     else:
+        print(f"Skipping BatchNormalization node {bn_node.name} as no suitable preceding layer was found.")
         # Find following node
-        following_node = next((n for n in graph.node if bn_node.output[0] in n.input and n.op_type in ["Conv", "Gemm"]),
-                              None)
-        if following_node:
-            print(f"Folding BatchNormalization node {bn_node.name} into following layer {following_node.name}.")
-            _fold_batch_norm_into_layer(bn_node, following_node, nodes_to_remove, nodes_to_add, "forward",
-                                        initializer_dict)
-        else:
-            print(
-                f"Skipping BatchNormalization node {bn_node.name} as no suitable preceding or following layer was found.")
-
-    # Update connections: Replace BatchNormalization's output with the preceding node's output
-    _update_connections(graph, bn_node, preceding_node)
+        # following_node = next((n for n in graph.node if bn_node.output[0] in n.input and n.op_type in ["Conv", "Gemm"]),
+        #                       None)
+        # if following_node:
+        #     print(f"Folding BatchNormalization node {bn_node.name} into following layer {following_node.name}.")
+        #     _fold_batch_norm_into_layer(bn_node, following_node, nodes_to_remove, nodes_to_add, "forward",
+        #                                 initializer_dict)
+        # else:
+        #     print(
+        #         f"Skipping BatchNormalization node {bn_node.name} as no suitable preceding or following layer was found.")
 
 
 def _is_depthwise_conv(conv_node, weights):
@@ -129,7 +129,7 @@ def _fold_batch_norm_into_layer(bn_node, target_node, nodes_to_remove, nodes_to_
         graph (onnx.GraphProto): The ONNX graph.
         nodes_to_remove (list): List of nodes to remove from the graph.
         nodes_to_add (list): List of initializers to add to the graph.
-        direction (str): "backward" or "forward" to indicate folding direction.
+        direction (str): "backward" or "forward" to indicate folding direction. However 'forward' is not implemented.
         initializer_dict (dict): Dictionary of initializers for fast lookup.
     """
     # Extract BatchNormalization parameters
@@ -165,12 +165,12 @@ def _fold_batch_norm_into_layer(bn_node, target_node, nodes_to_remove, nodes_to_
         elif target_node.op_type == "Gemm":
             new_weights = weights * (scale / np.sqrt(var + epsilon)).reshape(1, -1)
         new_biases = (biases - mean) * (scale / np.sqrt(var + epsilon)) + bias
-    elif direction == "forward":
-        if target_node.op_type == "Conv":
-            new_weights = weights * scale.reshape(-1, 1, 1, 1)
-        elif target_node.op_type == "Gemm":
-            new_weights = weights * scale.reshape(1, -1)
-        new_biases = (biases - mean) * (scale / np.sqrt(var + epsilon)) + bias
+    # elif direction == "forward":
+    #     if target_node.op_type == "Conv":
+    #         new_weights = weights * scale.reshape(-1, 1, 1, 1)
+    #     elif target_node.op_type == "Gemm":
+    #         new_weights = weights * scale.reshape(1, -1)
+    #     new_biases = (biases - mean) * (scale / np.sqrt(var + epsilon)) + bias
     else:
         raise ValueError(f"Invalid folding direction: {direction}")
 
@@ -218,7 +218,7 @@ def _fold_mul_add_pattern(mul_node, graph, nodes_to_remove, nodes_to_add, initia
     # Extract scale and bias from Mul and Add
     scale = _get_initializer(initializer_dict, mul_node.input[1])
     bias = _get_initializer(initializer_dict, add_node.input[1])
-    if scale == None or bias == None:
+    if scale is None or bias is None:
         return
 
     # Find preceding node
@@ -229,21 +229,21 @@ def _fold_mul_add_pattern(mul_node, graph, nodes_to_remove, nodes_to_add, initia
         _fold_mul_add_into_layer(preceding_node, scale, bias, graph, nodes_to_add, "backward")
         # Update connections: Replace Add's output with the preceding node's output
         _update_connections(graph, add_node, preceding_node)
+        # Mark Mul and Add nodes for removal
+        nodes_to_remove.append(mul_node)
+        nodes_to_remove.append(add_node)
     else:
+        print(f"Skipping Mul + Add pattern as no suitable preceding or following layer was found.")
         # Find following node
-        following_node = next(
-            (n for n in graph.node if add_node.output[0] in n.input and n.op_type in ["Conv", "Gemm"]), None)
-        if following_node:
-            print(f"Folding Mul + Add pattern into following layer {following_node.name}.")
-            _fold_mul_add_into_layer(following_node, scale, bias, graph, nodes_to_add, "forward")
-            # Update connections: Replace Add's output with the following node's input
-            _update_connections(graph, add_node, following_node)
-        else:
-            print(f"Skipping Mul + Add pattern as no suitable preceding or following layer was found.")
-
-    # Mark Mul and Add nodes for removal
-    nodes_to_remove.append(mul_node)
-    nodes_to_remove.append(add_node)
+        # following_node = next(
+        #     (n for n in graph.node if add_node.output[0] in n.input and n.op_type in ["Conv", "Gemm"]), None)
+        # if following_node:
+        #     print(f"Folding Mul + Add pattern into following layer {following_node.name}.")
+        #     _fold_mul_add_into_layer(following_node, scale, bias, graph, nodes_to_add, "forward")
+        #     # Update connections: Replace Add's output with the following node's input
+        #     _update_connections(graph, add_node, following_node)
+        # else:
+        #     print(f"Skipping Mul + Add pattern as no suitable preceding or following layer was found.")
 
 
 def _fold_mul_add_into_layer(target_node, scale, bias, graph, nodes_to_add, direction):
@@ -257,7 +257,7 @@ def _fold_mul_add_into_layer(target_node, scale, bias, graph, nodes_to_add, dire
         graph (onnx.GraphProto): The ONNX graph.
         nodes_to_remove (list): List of nodes to remove from the graph.
         nodes_to_add (list): List of initializers to add to the graph.
-        direction (str): "backward" or "forward" to indicate folding direction.
+        direction (str): "backward" or "forward" to indicate folding direction. However, 'forward' is not implemented.
     """
     # Extract weights and biases of the target layer
     weights = _get_initializer({init.name: numpy_helper.to_array(init) for init in graph.initializer},
@@ -288,16 +288,16 @@ def _fold_mul_add_into_layer(target_node, scale, bias, graph, nodes_to_add, dire
         elif target_node.op_type == "Gemm":
             new_weights = weights * scale
         new_biases = biases * scale.flatten() + bias
-    elif direction == "forward":
-        if target_node.op_type == "Conv":
-            if is_depthwise:
-                # Apply scale per channel for depthwise convolutions
-                new_weights = weights * scale.reshape(-1, 1, 1, 1)
-            else:
-                new_weights = weights * scale.reshape(-1, 1, 1, 1)
-        elif target_node.op_type == "Gemm":
-            new_weights = weights * scale.reshape(1, -1)
-        new_biases = biases * scale + bias
+    # elif direction == "forward":
+    #     if target_node.op_type == "Conv":
+    #         if is_depthwise:
+    #             # Apply scale per channel for depthwise convolutions
+    #             new_weights = weights * scale.reshape(-1, 1, 1, 1)
+    #         else:
+    #             new_weights = weights * scale.reshape(-1, 1, 1, 1)
+    #     elif target_node.op_type == "Gemm":
+    #         new_weights = weights * scale.reshape(1, -1)
+    #     new_biases = biases * scale + bias
     else:
         raise ValueError(f"Invalid folding direction: {direction}")
 

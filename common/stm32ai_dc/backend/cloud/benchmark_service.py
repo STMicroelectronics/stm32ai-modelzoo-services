@@ -105,7 +105,7 @@ class BenchmarkService:
         if (isinstance(options, MpuParameters)):
             route += '/mpu'
         resp = send_post(
-            f'{route}/{board_name.lower()}',
+            f'{route}/{board_name.upper()}',
             withToken=self.auth_token,
             usingJson=data_to_be_sent)
 

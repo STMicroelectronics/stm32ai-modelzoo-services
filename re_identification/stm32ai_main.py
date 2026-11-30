@@ -18,6 +18,7 @@ os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 
 import tensorflow as tf
 from omegaconf import DictConfig
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import argparse
 from typing import Optional

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 257">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+        font-family: HelveticaNowDisplay-ExtraBold, 'Helvetica Now Display';
+        font-size: 129px;
+        font-weight: 700;
+      }
+
+      .cls-2 {
+        fill: #3cb4e6;
+      }
+    </style>
+  </defs>
+  <g id="Layer_1-2" data-name="Layer 1-2">
+    <rect class="cls-2" y=".5" width="256" height="256"/>
+  </g>
+  <text class="cls-1" transform="translate(45.6 174.81) scale(.86 1)"><tspan x="0" y="0">MF</tspan></text>
+</svg>

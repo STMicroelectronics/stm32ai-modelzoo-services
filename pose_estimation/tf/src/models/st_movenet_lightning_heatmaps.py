@@ -9,8 +9,21 @@
 
 import tensorflow as tf
 from tensorflow.keras.models import Model
-from tensorflow.keras.layers import Conv2D, DepthwiseConv2D, UpSampling2D, Activation, Add, BatchNormalization, ReLU, GlobalMaxPool2D
+from tensorflow.keras.layers import Conv2D, DepthwiseConv2D, UpSampling2D, Softmax, Activation, Add, BatchNormalization, ReLU, GlobalMaxPool2D
 from typing import Any
+
+
+@tf.keras.utils.register_keras_serializable(package="PoseEstimation")
+class SpatialSoftmax(tf.keras.layers.Layer):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.softmax = Softmax(axis=1)
+
+    def call(self, inputs):
+        input_shape = tf.shape(inputs)
+        logits = tf.reshape(inputs, [input_shape[0], -1, input_shape[3]])
+        probabilities = self.softmax(logits)
+        return tf.reshape(probabilities, input_shape)
 
 
 def _mobileNetV2(shape: tuple = (192, 192, 3), alpha: float = 1.0,
@@ -100,9 +113,7 @@ def get_st_movenet_lightning_heatmaps(input_shape: tuple, nb_keypoints: int, alp
 
     if final_activation=='softmax':
         gmp = GlobalMaxPool2D(keepdims=True)(x_kptsHM)
-        x_kptsHM = tf.keras.ops.exp(x_kptsHM-gmp)
-        x_kptsHMs = tf.keras.ops.sum(x_kptsHM,axis=[1,2],keepdims=True)
-        outputs = x_kptsHM / x_kptsHMs
+        outputs = SpatialSoftmax()(x_kptsHM - gmp)
     elif final_activation=='empty':
         outputs = x_kptsHM
     else:

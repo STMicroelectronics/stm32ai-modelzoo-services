@@ -14,12 +14,13 @@ model :
   model_name: mobilenetv2_a100
   model_type: 
   input_shape: (224, 224, 3) # Optional, default value is (224, 224, 3)
-  pretrained: True # Optional, use it                     
+  pretrained: True # Optional, use it
+  pretrained_dataset_name : imagenet                     
 
 dataset:
-  dataset_name: tf_flowers
-  class_names: [daisy, dandelion, roses, sunflowers, tulips]  # Or, classes_file_path, one of it is mandatory for deployment and prediction.
-  training_path: ./datasets/flower_photos  # Mandatory
+  dataset_name: food101
+  classes_file_path: ./datasets/labels_food101.txt
+  training_path: /local/datasets/ic_food101_official/train
   validation_path:        # Optional
   validation_split: 0.2   # Optional, default value is 0.2
   test_path:              # Optional
@@ -62,8 +63,6 @@ data_augmentation:    # Optional section
     factor: 0.0515
     fill_mode: wrap
     interpolation: nearest
-#  random_gaussian_noise:
-#    stddev: (0.0001, 0.005)
 
 training:
   frozen_layers: None  #(0:-1)            # Optional, use if you want to freeze some layers (by default all layers are trainable)
@@ -123,8 +122,8 @@ deployment:
     board: STM32H747I-DISCO
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

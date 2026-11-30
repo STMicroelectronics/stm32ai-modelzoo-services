@@ -4,15 +4,17 @@ general:
   display_figures: False
   gpu_memory_limit: 24
 
-model:
-   model_path: ../../stm32ai-modelzoo/image_classification/mobilenetv2/ST_pretrainedmodel_public_dataset/tf_flowers/mobilenetv2_a035_224_fft/mobilenetv2_a035_224_fft.keras
-
 operation_mode: quantization
 
+model : 
+  model_name: mobilenetv2_a035
+  input_shape: (128, 128, 3)
+
 dataset:
-  dataset_name: tf_flowers
-  test_path: ./datasets/flower_photos_testset
-  quantization_path: ./datasets/flower_photos
+  dataset_name: food101
+  classes_file_path: ./datasets/labels_food101.txt
+  test_path: /local/datasets/ic_food101_official/test
+  quantization_path: /local/datasets/ic_food101_official/quant
   quantization_split: 0.01
 
 preprocessing:
@@ -25,13 +27,11 @@ preprocessing:
   color_mode: rgb
 
 quantization:
-  operating_mode: full_auto
+  operating_mode: full_auto_w4w8a8
   quantizer: Onnx_quantizer
   quantization_type: PTQ
   target_opset: 21
   export_dir: quantized_models
-  quantization_input_type: uint8
-  quantization_output_type: float
   onnx_quant_parameters:
     weightType: Int8
     activType: Int8
@@ -44,8 +44,8 @@ quantization:
     accuracy_tolerance: 1.5
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

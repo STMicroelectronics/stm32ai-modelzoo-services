@@ -5,11 +5,14 @@ general:
 operation_mode: prediction
 
 model:
-  model_path: ../../stm32ai-modelzoo/face_detection/yunet/Public_pretrainedmodel_public_dataset/widerface/yunetn_320/yunetn_320_qdq_int8.onnx
   model_type: yunet
+  model_name: yunetn
+  input_shape: (3, 320, 320)
+  model_precision: w8a8_ptq
 
 dataset:
-  class_names: [ person ]
+  dataset_name: widerface
+  class_names: [face]
   prediction_path: ./datasets/pred
 
 preprocessing:
@@ -28,8 +31,8 @@ postprocessing:
   #crop_stretch_percents: [0,40,0,40] #List of 4 floats (stretch_xmin%, stretch_ymin%, stretch_xmax%, stretch_ymax%) representing the stretch percentage for each coordinate.
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

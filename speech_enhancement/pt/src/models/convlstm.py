@@ -79,3 +79,9 @@ class ConvLSTMDenoiser(nn.Module):
         output = self.activation(conv_3_out)
 
         return output
+    
+def get_convlstm(**kwargs):
+    model = ConvLSTMDenoiser(
+        **kwargs,
+    )
+    return model

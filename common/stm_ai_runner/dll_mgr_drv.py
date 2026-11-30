@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2021 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -113,7 +113,7 @@ class _TemporaryLibrary:
             if self._tmp_full_name:
                 hdl_ = self._c_dll._handle  # pylint: disable=protected-access
                 if os.name == 'nt':
-                    ct.windll.kernel32.FreeLibrary(ct.c_void_p(hdl_))
+                    ct.windll.kernel32.FreeLibrary(ct.c_void_p(hdl_))  # type: ignore[attr-defined]
                 self._c_dll = None
             else:
                 self._c_dll = None
@@ -504,16 +504,6 @@ class AiBuffer(Printable):
         # print("  [from_ndarray] : {}".format(fmt))
         return cls(fmt, shape, data=ct.cast(ndarray.ctypes.data, ct.c_void_p))
 
-    @classmethod
-    def from_bytes(cls, bytebuf):
-        """Wrap a Python bytearray object to AiBuffer."""
-        # noqa: DAR101,DAR201,DAR401
-        if not isinstance(bytebuf, bytearray):
-            raise RuntimeError("Buffer is not a stream of bytes.")
-
-        data = (ct.POINTER(ct.c_byte * len(bytebuf))).from_buffer(bytebuf)
-        return cls(AiBufferFormat.AI_BUFFER_FORMAT_U8, 1, 1, 1, len(bytebuf), ct.c_void_p(ct.addressof(data)))
-
     def to_ndarray(self):
         """Wrap the AiBuffer internal buffer into a Numpy array object."""  # noqa: DAR101,DAR201,DAR401
 
@@ -588,11 +578,11 @@ class AiObserverIoNode(Printable):  # pylint: disable=too-few-public-methods
         ('tensors', ct.POINTER(AiIoTensor)),
     ]
     AI_OBSERVER_NONE_EVT = 0
-    AI_OBSERVER_INIT_EVT = (1 << 0)
-    AI_OBSERVER_PRE_EVT = (1 << 1)
-    AI_OBSERVER_POST_EVT = (1 << 2)
-    AI_OBSERVER_FIRST_EVT = (1 << 8)
-    AI_OBSERVER_LAST_EVT = (1 << 9)
+    AI_OBSERVER_INIT_EVT = 1 << 0
+    AI_OBSERVER_PRE_EVT = 1 << 1
+    AI_OBSERVER_POST_EVT = 1 << 2
+    AI_OBSERVER_FIRST_EVT = 1 << 8
+    AI_OBSERVER_LAST_EVT = 1 << 9
 
 
 class AiError(Printable):  # pylint: disable=too-few-public-methods
@@ -1217,7 +1207,15 @@ class StAiTensor(Printable):  # pylint: disable=too-few-public-methods
         elif self.format.value in {StAiFormat.STAI_FORMAT_S1, StAiFormat.STAI_FORMAT_U1}:
             signed = self.format.value == StAiFormat.STAI_FORMAT_S1
             return Ai1b32bPackConverter(shape, pad_value=0, signed=signed)
-        elif self.format.value in {StAiFormat.STAI_FORMAT_S8, StAiFormat.STAI_FORMAT_U8, StAiFormat.STAI_FORMAT_U16, StAiFormat.STAI_FORMAT_S16} and self.scale:
+        elif (
+                self.format.value in {
+                    StAiFormat.STAI_FORMAT_S8,
+                    StAiFormat.STAI_FORMAT_U8,
+                    StAiFormat.STAI_FORMAT_U16,
+                    StAiFormat.STAI_FORMAT_S16,
+                }
+                and self.scale
+        ):
             return AiQuantUniformConverter(shape, scale=self.scale, zp=self.zeropoint, dtype=self.format.to_np_type)
         elif self.format.is_float() and self.format.bits() == 32:
             return AiIdentityConverter(shape)
@@ -1351,16 +1349,16 @@ class StAiRunMode(ct.c_int32):
     MODE_ASYNC = 0x2
 
 
-STAI_FLAG_PREALLOCATED = (0x1 << 0)
+STAI_FLAG_PREALLOCATED = 0x1 << 0
 
-STAI_FLAG_CHANNEL_FIRST = (0x1 << 6)
-STAI_FLAG_CHANNEL_LAST = (0x1 << 7)
-STAI_FLAG_HAS_BATCH = (0x1 << 8)
+STAI_FLAG_CHANNEL_FIRST = 0x1 << 6
+STAI_FLAG_CHANNEL_LAST = 0x1 << 7
+STAI_FLAG_HAS_BATCH = 0x1 << 8
 
-STAI_FLAG_ACTIVATIONS = (0x1 << 26)
-STAI_FLAG_INPUTS = (0x1 << 27)
-STAI_FLAG_OUTPUTS = (0x1 << 28)
-STAI_FLAG_STATES = (0x1 << 29)
+STAI_FLAG_ACTIVATIONS = 0x1 << 26
+STAI_FLAG_INPUTS = 0x1 << 27
+STAI_FLAG_OUTPUTS = 0x1 << 28
+STAI_FLAG_STATES = 0x1 << 29
 
 
 class StAiFlagsDef(Flag):
@@ -1963,7 +1961,7 @@ class AiDllDriver(AiRunnerDriver):
         if not self._use_legacy_api:
             network_context_size = self._backend.stai_apis['get_context_size']()
 
-            self._handle = ct.ARRAY(StAiNetwork, network_context_size)()
+            self._handle = ct.ARRAY(StAiNetwork, network_context_size)()  # type: ignore[type-var,operator]
 
             return_value = self._backend.stai_apis['init'](ct.cast(self._handle, StAiNetworkPtr))
             self._logger.debug('Executed stai_%s_init with outcome %s', self._name, return_value)
@@ -2254,7 +2252,7 @@ class AiDllDriver(AiRunnerDriver):
             # Create an instance of the c-network
             self._handle = ct.c_void_p()
             try:
-                error = self._backend.ai_network_create(ct.pointer(self._handle), None)
+                error = self._backend.ai_network_create(ct.pointer(self._handle), None)  # type: ignore[misc]
             except Exception as ctx:  # pylint: disable=broad-except
                 self._logger.debug('{}'.format(str(ctx)))
                 raise HwIOError(str(ctx))
@@ -2823,7 +2821,7 @@ def test_buffers_bind():
 
     nparrays = [np.zeros(shape=(2, 1, 3, 4), dtype=np.float32),
                 np.ones(shape=(2, 1, 3, 4), dtype=np.float32)]
-    buffers = (AiBuffer * 2)(AiBuffer(), AiBuffer())
+    buffers = (AiBuffer * 2)(AiBuffer(), AiBuffer())  # type: ignore[call-arg]  # pylint: disable=no-value-for-parameter
 
     tmp_lib = np.ctypeslib.load_library('libruntime_dll', '')
     ai_buffers_bind = _wrap_api(tmp_lib, 'ai_buffers_bind', ct.c_float, [ct.POINTER(AiBuffer), ct.c_uint32])

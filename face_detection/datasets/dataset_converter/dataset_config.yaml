@@ -7,7 +7,7 @@ coco_format:
   json_annotations_file_path: ../chess_coco/train/_annotations.coco.json
   export_dir: subset_chess/train
   
-pascal_voc_format:
+voc_format:
   images_path: ../pascal_voc_valid/VOCdevkit/VOC2007/JPEGImages
   xml_files_path: ../pascal_voc_valid/VOCdevkit/VOC2007/Annotations
   export_dir: subset_voc_to_darknet/valid

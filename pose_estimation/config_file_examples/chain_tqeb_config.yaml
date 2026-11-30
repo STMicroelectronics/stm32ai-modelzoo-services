@@ -11,7 +11,8 @@ model:
 operation_mode: chain_tqeb
 
 dataset:
-   dataset_name: coco
+   dataset_name: custom_coco
+   dataset_subsetname: person_17kpts
    keypoints: 17
    training_path: ./datasets/coco_train_single_pose
    test_path: ./datasets/coco_val_single_pose
@@ -42,7 +43,7 @@ data_augmentation:
 training:
    frozen_layers: # (0:154)
    batch_size: 16
-   epochs: 1000
+   epochs: 2
    optimizer:
       Adam:
          learning_rate: 0.01
@@ -65,8 +66,6 @@ training:
 quantization:
   quantizer: onnx_quantizer  # onnx_quantizer for ONNX quantization
   quantization_type: PTQ
-  quantization_input_type: int8
-  quantization_output_type: int8
   granularity: per_channel          # Optional, defaults to "per_channel". 
   onnx_extra_options:
    CalibMovingAverage: True
@@ -77,14 +76,14 @@ tools:
       optimization: balanced
       on_cloud: True
       path_to_stedgeai: C:/Users/<XXXXX>/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-AI/<*.*.*>/Utilities/windows/stedgeai.exe
-   path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking: # valid options are STM32MP257F-EV1,STM32MP157F-DK2,STM32MP135F-DK
    board: STM32H747I-DISCO
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

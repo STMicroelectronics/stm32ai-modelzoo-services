@@ -112,6 +112,28 @@ def _update_cube_ide_cproject(prj_dir: str, stm_ai_lib: str):
                 raise STMAICToolsError('STM32CubeIDE build failed!')
 
 
+def _update_lib_reference_file(ref_file: str, stm_ai_lib: str):
+    """Update the STEdgeAI runtime lib version referenced by a build file (e.g. a CMake file)"""
+    ref_path = Path(ref_file)
+    if not ref_path.is_file():
+        logger.error(f' -> runtime lib reference file not found: "{ref_path}"')
+        raise STMAICToolsError('Build failed: unable to update the runtime library reference!')
+
+    version_match = re.search(_STM_AI_LIB_VERSION_PATTERN, stm_ai_lib)
+    file_data = ref_path.read_text(encoding='utf-8')
+    if not version_match or not re.search(_STM_AI_LIB_PATTERN, file_data):
+        logger.error(f' -> no stedgeai library found in "{ref_path}", unable to update it!')
+        raise STMAICToolsError('Build failed: unable to update the runtime library reference!')
+
+    new_version = version_match.group(1)
+    new_data = re.sub(_STM_AI_LIB_UPDATE_PATTERN,
+                      lambda m: m.group(1) + new_version + m.group(3),
+                      file_data)
+    if new_data != file_data:
+        logger.info(f' -> updating "{ref_path.name}" with STEdgeAI runtime version {new_version}')
+        ref_path.write_text(new_data, encoding='utf-8')
+
+
 def _update_source_tree(session: STMAiSession, user_files: Union[str, List[str], Path, List[Path]]) -> str:
     """Update the source tree"""
 
@@ -237,14 +259,23 @@ def _update_source_tree(session: STMAiSession, user_files: Union[str, List[str],
     lib_parent = None
     conf = session.board.config
     cproject_location = Path(getattr(conf, 'cproject_location', project_path)).resolve()
-    logger.info(f' -> searching for pre-existing stedgeai-lib from "{cproject_location}"')
+
+    # For CMake-based projects the configuration file explicitly provides the stedgeai-lib folder
+    explicit_lib_location = getattr(conf, 'stedgeai_lib_location', '')
+    if explicit_lib_location:
+        lib_parent = Path(explicit_lib_location).resolve()
+        if not lib_parent.is_dir():
+            logger.error(f' -> "stedgeai_lib_location" is not a directory: "{lib_parent}"')
+            raise STMAICToolsError('stedgeai-lib directory not found, unable to update it!')
+    else:
+        logger.info(f' -> searching for pre-existing stedgeai-lib from "{cproject_location}"')
 
     # Strategy 1 (preferred): read the .cproject file.  Eclipse CDT records the
     # exact library-search-path (e.g. "../../Middlewares/ST/stedgeai-lib/Lib/GCC/…")
     # relative to the build-output directory, giving us a deterministic answer
     # regardless of how many matching .a files exist elsewhere in the tree.
     cproject_file = cproject_location / '.cproject'
-    if cproject_file.is_file():
+    if not lib_parent and cproject_file.is_file():
         cproject_config = getattr(conf, 'cproject_config', '')
         build_out_dir = cproject_location / cproject_config
         with open(cproject_file, 'r', encoding='utf-8') as fp:
@@ -602,17 +633,24 @@ def _makefile_builder(session: STMAiSession, conf: Any,
     update_c_files = not no_templates and not conf.no_templates
     if update_c_files:
         logger.info(f'updating.. {conf.name}')
-        _update_source_tree(session, user_files)
+        stm_ai_lib = _update_source_tree(session, user_files)
+        if stm_ai_lib:
+            for ref_file in getattr(conf, 'runtime_lib_ref_files', []):
+                _update_lib_reference_file(ref_file, stm_ai_lib)
 
     if hasattr(conf, 'build_cmd'):
         logger.info(f'building.. {conf.name}')
         # logger.debug(' {}'.format(conf.build_cmd))
-        run_shell_cmd(conf.build_cmd,
-                      cwd=conf.cwd,
-                      logger=logger)
+        res_code, _ = run_shell_cmd(conf.build_cmd,
+                                    cwd=conf.cwd,
+                                    logger=logger)
+        if res_code:
+            raise STMAICToolsError(f'Build failed (command returned {res_code})!')
 
     if hasattr(conf, 'flash_cmd') and not no_flash:
-        _programm_dev_board(conf, serial_number=serial_number)
+        res_code = _programm_dev_board(conf, session.series, serial_number=serial_number)
+        if res_code:
+            raise STMAICToolsError('Board programming failed!')
 
 
 def _cube_ide_builder(cube_ide_exe: str, session: STMAiSession, conf: Any,

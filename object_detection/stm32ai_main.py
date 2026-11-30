@@ -18,6 +18,7 @@ import argparse
 from omegaconf import DictConfig
 from hydra.core.hydra_config import HydraConfig
 import tensorflow as tf
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 
 from clearml import Task
@@ -29,17 +30,20 @@ import random
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.dirname(SCRIPT_DIR))
 
-from api.api import get_model, get_dataloaders, get_quantizer, get_predictor, get_evaluator, get_trainer
+from api.api import get_model, get_dataloaders, get_quantizer, get_predictor, get_evaluator, get_trainer, get_compressor
 from common.utils import mlflow_ini, set_gpu_memory_limit, get_random_seed, log_to_file
 from common.benchmarking import benchmark, cloud_connect
 from common.evaluation import gen_load_val
 from common.prediction import gen_load_val_predict
-from object_detection.tf.src.utils import get_config
+from common.quantization import quantization_dataset_search
+from object_detection.tf.src.utils import get_config, extract_od_score
 from object_detection.tf.src.deployment import deploy, deploy_mpu
 from common.onnx_utils.onnx_model_convertor import torch_model_export_static
 from object_detection.pt.src.utils.yolod import (configure_module,
                                                  configure_nccl, configure_omp,
                                                  init_distributed_mode)
+                                                 
+                                                       
 
 
 # This function turns Tensorflow's eager mode on and off.
@@ -82,7 +86,8 @@ def _process_mode(cfg: DictConfig):
 
     # Creates dataloaders
     if mode not in ['benchmarking', 'deployment']:
-      dataloaders = get_dataloaders(cfg=cfg)    
+      dataloaders = get_dataloaders(cfg=cfg)  
+
 
     if mode == "training":
         trainer = get_trainer(cfg=cfg,
@@ -103,13 +108,31 @@ def _process_mode(cfg: DictConfig):
         metrics = evaluator.evaluate()    
         print("[INFO] evaluation complete")
 
-    elif mode == "quantization":
-        quantizer = get_quantizer(cfg=cfg,
-                                model=model,
-                                dataloaders=dataloaders)
-        quantized_model = quantizer.quantize()
-        print("[INFO] quantization complete")
-
+    elif mode == 'quantization':
+        if cfg.quantization.operating_mode == 'calib_dataset_search':
+            search_params = cfg.quantization.calib_dataset_search_parameters
+            print(f"[INFO] Starting calibration dataset search "
+                  f"output: {search_params.created_dataset_path}")
+    
+            quantization_dataset_search(
+                                 cfg=cfg,
+                                 model=model,
+                                 dataloaders=dataloaders,
+                                 get_dataloaders=get_dataloaders,
+                                 get_quantizer=get_quantizer,
+                                 get_evaluator=get_evaluator,
+                                 flex=search_params.flex_parameters,
+                                 score_fn=extract_od_score,
+                                 metric="AP_50")
+                                 
+            print("[INFO] quantization dataset search complete")
+        else:
+            quantizer = get_quantizer(cfg=cfg,
+                                    model=model,
+                                    dataloaders=dataloaders)
+            quantized_model = quantizer.quantize()
+            print("[INFO] quantization complete")
+                                                    
     elif mode == "prediction":
         # Generates the model to be loaded on the stm32n6 device using stedgeai core,
         # then loads it and validates in on the device if required.
@@ -125,6 +148,10 @@ def _process_mode(cfg: DictConfig):
     elif mode == 'benchmarking':
         benchmark(cfg, model_path_to_benchmark=model.model_path)
         print("[INFO] benchmarking complete")
+
+    elif mode == 'compression':
+        compressor = get_compressor(cfg=cfg)
+        compressor.compress()
 
     elif mode == 'deployment':
         if cfg.hardware_type == "MPU":
@@ -243,7 +270,7 @@ def _process_mode(cfg: DictConfig):
     # logging the completion of the chain
     log_to_file(cfg.output_dir, f'operation finished: {mode}')
 
-    # ClearML - Example how to get task's context anywhere in the file.
+    # ClearML - Example how to get task
     # Checks if there's a valid ClearML configuration file
     if get_active_config_file() is not None:
         print(f"[INFO] : ClearML task connection")
@@ -351,7 +378,7 @@ def _torch_specific_initializations(cfg: DictConfig = None) -> None:
     cudnn.benchmark = True
 
     cfg.device = device
-    
+
     
 @hydra.main(version_base=None, config_path="", config_name="user_config")
 def main(cfg: DictConfig) -> None:
@@ -372,6 +399,8 @@ def main(cfg: DictConfig) -> None:
         _tf_specific_initializations(cfg)
     elif cfg.model.framework == "torch":
         _torch_specific_initializations(cfg)
+        # for handling the gpu memory allocation during deeper dependencies in onnx evaluation
+        _tf_specific_initializations(cfg)
     else:
         raise ValueError(f"Invalid framework used: {cfg.model.framework}")
     

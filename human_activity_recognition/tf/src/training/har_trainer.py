@@ -28,7 +28,7 @@ logging.getLogger('tensorflow').setLevel(logging.ERROR)
 # Import utility functions and modules
 from common.utils import (
     log_to_file, log_last_epoch_history, LRTensorBoard, check_training_determinism,
-    model_summary, collect_callback_args, vis_training_curves
+    model_summary, collect_callback_args, vis_training_curves, get_full_model_path
 )
 from common.training import (
     get_optimizer, lr_schedulers
@@ -228,7 +228,12 @@ class HARTrainer:
         models_dir = os.path.join(self.output_dir, self.saved_models_dir)
         checkpoint_filepath = os.path.join(models_dir, "best_model.keras")
         best_model = tf.keras.models.load_model(checkpoint_filepath)
+        full_model_path = get_full_model_path(cfg=self.cfg,
+                                              output_extension="keras",
+                                              action="training")
         setattr(best_model, 'model_path', checkpoint_filepath)
+        best_model.save(full_model_path)
+        setattr(best_model, 'model_path', full_model_path)
         print('[INFO] : Training complete.')
         return best_model
 

@@ -1,0 +1,85 @@
+operation_mode: benchmarking
+
+# ---------------- General Configuration ---------------- #
+general:
+  project_name: '' 
+  saved_models_dir: "stdc1_cocostuff_pt"
+  global_seed: 42
+  
+# ---------------- Model Configuration ---------------- #
+model:
+  framework: "torch"
+  model_name: stdcv1_pt
+  pretrained: True
+  pretrained_dataset_name: "cocostuff"
+  input_shape: [3, 320, 320]
+  model_type: "" # not used for torch, but required for parsing
+  model_precision: w8a8_ptq
+  
+# ---------------- Dataset Configuration ---------------- #
+dataset:
+  num_classes: 171
+  # train_images_path: "./datasets/coco/images/train2017"
+  # train_annotations_path: "./datasets/coco/annotations/seg_ann/train2017"
+
+  # val_images_path: "./datasets/coco/images/val2017"
+  # val_annotations_path: "./datasets/coco/annotations/seg_ann/val2017"
+
+  # prediction_path: "./datasets/coco/images/val2017"
+  test_images_path: "./datasets/coco/images/val2017"
+  test_annotations_path: "./datasets/coco/annotations/seg_ann/val2017"
+  quantization_path: "./datasets/coco/images/val2017"
+  quantization_split: 0.1
+ 
+  dataset_name: cocostuff
+  num_workers: 4
+  scales: [0.75, 2.0]
+  eval_scales: [1.0]
+  class_names: ""
+
+preprocessing:
+  mean: [0.4696, 0.4464, 0.4071]
+  std: [0.2746, 0.2701, 0.2851]
+  color_mode: rgb
+  rescaling: {scale: 1/127.5, offset: -1} # NOT USED: added only for parser satisfaction
+  resizing: # NOT USED: added only for parser satisfaction
+    aspect_ratio: fit
+    interpolation: bilinear  
+
+# ---------------- Quantization Configuration ---------------- #
+quantization:
+  quantizer: onnx_quantizer
+  quantization_type: PTQ
+  target_opset: 21
+  granularity: per_channel
+  export_dir: quantized_models
+  onnx_quant_parameters:
+    weightType: Int8
+    activType: Int8
+    # Only use quant accuracy drop seems too high
+    # calibrate_method: Percentile
+    # calibrate_percentile: 99.99
+  onnx_extra_options:
+    WeightSymmetric: true
+    ActivationSymmetric: false
+    QuantizeBias: true
+    CalibMovingAverage: false
+
+tools:
+   stedgeai:
+      optimization: balanced
+      on_cloud: True
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
+   
+benchmarking:
+   board: STM32N6570-DK #STM32H747I-DISCO
+
+# ---------------- MLFlow ---------------- #
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+# ---------------- Hydra ---------------- #
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

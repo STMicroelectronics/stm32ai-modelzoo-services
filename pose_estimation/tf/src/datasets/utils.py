@@ -68,5 +68,6 @@ def prepare_kwargs_for_dataloader(cfg):
         'interpolation': cfg.preprocessing.resizing.interpolation,
         'scale': cfg.preprocessing.rescaling.scale,
         'offset': cfg.preprocessing.rescaling.offset,
+        'nb_keypoints': getattr(cfg.dataset, 'keypoints', None),
     }
     return dataloader_kwargs

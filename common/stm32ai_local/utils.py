@@ -270,6 +270,9 @@ def run_shell_cmd(
                                    stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT,  # subprocess.PIPE,
                                    universal_newlines=True,
+                                   # tools output UTF-8 (e.g. tqdm progress bars); locale codepage (cp1252) may fail to decode it
+                                   encoding='utf-8',
+                                   errors='replace',
                                    startupinfo=startupinfo,
                                    shell=True,
                                    close_fds=True)
@@ -309,6 +312,8 @@ def run_shell_cmd(
         return return_code, lines
 
     except (OSError, ValueError, FileNotFoundError, RuntimeError) as excep_:
+        if logger is not None:
+            logger.error('error while executing "%s": %s: %s', str_args, type(excep_).__name__, excep_)
         process.kill()
         if isinstance(excep_, RuntimeError) and assert_on_error:
             raise excep_

@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2021,2024 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -10,7 +10,7 @@ STM AI runner - Serial Low Level or Hw Driver
 """
 
 import time as t
-from typing import List, Tuple, Optional, Dict
+from typing import List, Tuple, Optional, Dict, Callable
 import logging
 
 from serial import Serial
@@ -112,6 +112,24 @@ def serial_get_com_settings(desc: str) -> Tuple[Optional[str], int]:
     return port_, baud_
 
 
+class CustomSerial(Serial):
+    """Custom Serial port."""
+
+    def __init__(self, *args, **kwargs):
+        self._on_close: Callable = None
+        super(CustomSerial, self).__init__(*args, **kwargs)
+
+    def close(self):
+        """Close the serial port"""  # noqa: DAR101,DAR201,DAR401
+        if self.is_open and self._on_close is not None:
+            self._on_close()
+        super(CustomSerial, self).close()
+
+    def set_on_close(self, on_close: Callable):
+        """Set the on_close callback function"""  # noqa: DAR101,DAR201,DAR401
+        self._on_close = on_close
+
+
 class SerialHwDriver(AiHwDriver):
     """Serial low-level IO driver"""
 
@@ -141,8 +159,8 @@ class SerialHwDriver(AiHwDriver):
                     hdl.exclusive = True
                     hdl.open()
                 else:
-                    hdl = Serial(device, baudrate=baudrate, timeout=timeout,
-                                 exclusive=True, write_timeout=5)
+                    hdl = CustomSerial(device, baudrate=baudrate, timeout=timeout,
+                                       exclusive=True, write_timeout=30)
             except SerialException as _e:
                 n_retry -= 1
                 if not n_retry:
@@ -155,17 +173,20 @@ class SerialHwDriver(AiHwDriver):
                 break
         return hdl
 
-    def _discovery(self, device: str, baudrate: int, timeout: int, io_hw_log=None,
-                   logger: Optional[logging.Logger] = None):
+    def _discovery(self, device: str, baudrate: int, timeout: int, io_hw_log=None):
         """Discover the possible COM port"""  # noqa: DAR101,DAR201,DAR401
         if device is None:
             devices = serial_device_discovery()
+            if self._logger is not None and self._logger.isEnabledFor(logging.DEBUG):
+                self._logger.debug('discovered %d COM ports', len(devices))
+                for idx, dev in enumerate(devices):
+                    self._logger.debug(f'[{idx}/{len(devices)}] {dev["device"]} - {dev["desc"]} - {dev["hwid"]}')
         else:
             devices = [{'device': device}]
         for idx, dev in enumerate(devices):
-            if logger is not None:
-                desc_ = f'{idx}: {str(dev)}'
-                logger.debug(desc_)
+            if self._logger is not None and self._logger.isEnabledFor(logging.DEBUG):
+                desc_ = f'{"testing" if device is None else "testing"} com port: `{dev["device"]}` .. (idx={idx})'
+                self._logger.debug(desc_)
             dry_run = dev != devices[-1]
             hdl_ = self._open(dev['device'], baudrate, timeout, io_hw_log, dry_run=dry_run)
             if hdl_:
@@ -194,17 +215,19 @@ class SerialHwDriver(AiHwDriver):
     def _connect(self, desc=None, **kwargs):
         """Open a connection"""  # noqa: DAR101,DAR201,DAR401
 
-        logger_ = kwargs.get('logger', None)
         dev_, baud_ = serial_get_com_settings(desc)
         baud_ = kwargs.get('baudrate', baud_)
         timeout_ = kwargs.get('timeout', 0.1)
         io_hw_log = kwargs.get('io_hw_log', None)
 
-        if logger_ is not None:
-            msg_ = f'baud={baud_} device={dev_} timeout={timeout_} io_hw_log={io_hw_log}'
-            logger_.debug(msg_)
+        if self._logger is not None:
+            msg_ = f'configuration: baud={baud_}, device={dev_}, timeout={timeout_}, io_hw_log={io_hw_log}'
+            self._logger.debug(msg_)
 
-        self._discovery(dev_, baud_, timeout_, io_hw_log, logger_)
+        self._discovery(dev_, baud_, timeout_, io_hw_log)
+
+        if self.is_connected and hasattr(self._parent, 'on_close') and hasattr(self._hdl, 'set_on_close'):
+            self._hdl.set_on_close(self._parent.on_close)
 
         return self.is_connected
 

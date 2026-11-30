@@ -1,4 +1,14 @@
 ###################################################################################
+#   Copyright (c) 2020-2026 STMicroelectronics.
+#   All rights reserved.
+#   This software is licensed under terms that can be found in the LICENSE file in
+#   the root directory of this software component.
+#   If no LICENSE file comes with this software, it is provided AS-IS.
+###################################################################################
+# flake8: noqa
+# pylint: skip-file
+
+###################################################################################
 #   Copyright (c) 2024 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
@@ -19,13 +29,13 @@ from typing import List, Union, Tuple, TextIO, NamedTuple, Any, Optional, Dict
 from pathlib import Path
 
 try:
-    from .logging_utilities import print_table
-    from .exceptions import ErrorException, ParserNetworkError
+    from ..utils import print_table
+    from ..utils import ParseError
     from .json_reader import CNpuNetworkJson
 except ImportError:
-    from logging_utilities import print_table
-    from exceptions import ErrorException, ParserNetworkError
-    from json_reader import CNpuNetworkJson
+    from stm_ai_runner.utils import print_table  # type: ignore[no-redef]
+    from stm_ai_runner.utils import ParseError  # type: ignore[no-redef]
+    from stm_ai_runner.neural_art.json_reader import CNpuNetworkJson  # type: ignore[no-redef]
 
 #
 # History
@@ -33,12 +43,14 @@ except ImportError:
 #   v0.1 - initial version
 #   v0.2 - adding parsing of .mem_shape/.mem_ndims LL buffer attrs
 #          improve base_address extraction
+#   v0.3 - using utils library for logger and exceptions (minor)
 #
 
 
 __title__ = 'NPU Utility - Generated network C-file parser'
-__version__ = '0.2'
+__version__ = '0.3'
 __author__ = 'STMicroelectronics'
+
 
 TypeBaseAddress = Union[str, int]
 TypeAddress = Tuple[TypeBaseAddress, int]
@@ -175,7 +187,7 @@ def _get_address(param: str, lines: str) -> TypeBaseAddress:
                     base_ = base_.replace('UL', '')
                     base_ = int(base_, 16)
             else:
-                raise ParserNetworkError(f'Unable to read the base@ from \'{base_}\'')
+                raise ParseError(f'Unable to read the base@ from \'{base_}\'')
         return base_
     return 0
 
@@ -214,7 +226,7 @@ def _get_address_from_param(param: str, lines: str) -> TypeAddress:
             if val:
                 base_ = val.group('label')
             else:
-                raise ParserNetworkError(f'Unable to read the base@ from \'{base_}\'')
+                raise ParseError(f'Unable to read the base@ from \'{base_}\'')
         off_ = int(off_)
         return base_, off_
     return 0, 0
@@ -330,7 +342,7 @@ def parse_compiler_options(lines: Union[TextIO, List[str]],
 
     if c_name_ == '':
         msg_ = 'Unable to retreive the c_name from the network.c file'
-        raise ParserNetworkError(msg_)
+        raise ParseError(msg_)
 
     options = CompilerDesc(desc_, sha_, date_,
                            csv_file_, all_buffers_info_, model_file_, json_quant_file_,
@@ -505,7 +517,7 @@ class MemoryPool():
             cdt.set_vid(self.pool_id)
             if not self.contains(cdt.offset, cdt.size, update_range=False):
                 msg_ = f'Virtual mempool definition is invalid - id={cdt.pool_id} not in id={self.pool_id}'
-                raise ParserNetworkError(msg_)
+                raise ParseError(msg_)
             if cdt.pool_id not in self._mpools:
                 self._mpools.append(cdt.pool_id)
             return True
@@ -575,7 +587,7 @@ class MemoryPool():
             msg_ = f'Param buffer should be fully included in a the mempool {self.pool_id:02d}'\
                    f' s={overl_size:10d} buf={base_addr:08x}:{end_addr:08x} is_param={is_param} {use_case}'
             print(f"WARNING: {msg_}")  # noqa: T201
-            # raise ParserNetworkError(msg_)
+            # raise ParseError(msg_)
 
         return overl_size
 
@@ -658,7 +670,7 @@ def parse_mempools(lines: Union[TextIO, List[str]],
     mempool_c_labels_ = re.findall(r'extern unsigned char (?P<name>.*?)\[\]\;\s+\/\*\s+\[(?P<size>.*?)\]', s_line)
 
     if len(pool_id_sizes_) != len(pool_descs_):
-        raise ParserNetworkError('Number of pools and descriptors are not aligned')
+        raise ParseError('Number of pools and descriptors are not aligned')
 
     for pool_id_size, pool_desc in zip(pool_id_sizes_, pool_descs_):
         pool_id_ = int(pool_id_size[0])
@@ -668,7 +680,7 @@ def parse_mempools(lines: Union[TextIO, List[str]],
 
     nb_mempool_relative = len(list(filter(lambda x: x.is_relative, memory_pools)))
     if len(mempool_c_labels_) != nb_mempool_relative:
-        raise ParserNetworkError('Number of mempool relative and c-label are not aligned')
+        raise ParseError('Number of mempool relative and c-label are not aligned')
 
     # part of an virtual memory pool?
     c_label_idx = 0
@@ -705,7 +717,7 @@ class AddrDesc():
 
     def __call__(self):
         """Base address"""
-        return self._base + self._offset
+        return self._base + self._offset  # type: ignore[operator]
 
     def get_base_and_offset(self):
         """Return tuple with base and offset"""
@@ -833,7 +845,7 @@ class LLBufferDesc():
                     size_ = mempool.contains(s_addr(), e_addr() - s_addr(), is_param=self.is_param)
                     if size_ != self.size:
                         msg_ = f'Buffer \'{self.name}\' is not contained in \'{mempool.name}\''
-                        raise ParserNetworkError(msg_)
+                        raise ParseError(msg_)
                     self.mpools.append(mempool.pool_id)
                     mempool.add_buffer(self.is_param, self.name)
                     break
@@ -1131,8 +1143,10 @@ class EpochFunctionDesc():
     def get_ops(self):
         """Return list of operations"""
         ops_ = []
-        dins_ = [v.node for v in self._units if v.putype == PUnitType.STR_ENG and v.is_input]
-        douts_ = [v.node for v in self._units if v.putype == PUnitType.STR_ENG and not v.is_input]
+        dins_ = [v.node for v in self._units if v.putype == PUnitType.STR_ENG
+                 and v.is_input]  # type: ignore[attr-defined]
+        douts_ = [v.node for v in self._units if v.putype == PUnitType.STR_ENG
+                  and not v.is_input]  # type: ignore[attr-defined]
         for unit in self._units:
             if unit.putype == PUnitType.PROCESSOR:
                 ops_.append(f'sw.{unit.kind.lower()}')
@@ -1213,7 +1227,7 @@ def parse_epoch_start_end_functions(lines: Union[TextIO, List[str]],
             msg_ = f'-> parsing {name_} (line {first_line_idx} to {idx + 1})'
             logger.debug(msg_)
             if name_ in func_descriptors:
-                raise ParserNetworkError("Start/Stop function %s already parsed" % name_)
+                raise ParseError("Start/Stop function %s already parsed" % name_)
             func_ = EpochFunctionDesc(name_, line_descs)
             for unit in func_.units:
                 logger.debug(str(unit))
@@ -1298,7 +1312,7 @@ class EpochBlockDesc():
         """Indicates if the epoch is the last"""
         return 'EpochBlock_Flags_last_eb' in self.flags
 
-    def get_streng_units(self) -> List[StreamEngineUnit]:
+    def get_streng_units(self):
         """Return List of the used streng engines"""
         strg_units = [pu_ for pu_ in self.start_epoch_block.units if pu_.putype == PUnitType.STR_ENG]
         return strg_units
@@ -1401,7 +1415,7 @@ def parse_epoch_block_list(lines: Union[TextIO, List[str]],
         logger.debug('  %s', epoch.get_ops())
 
     if len(start_stop_funcs):
-        raise ParserNetworkError("%s func(s) not associated to a epoch descriptors" % len(start_stop_funcs))
+        raise ParseError("%s func(s) not associated to a epoch descriptors" % len(start_stop_funcs))
 
     msg_ = f'<- {len(epoch_block_descriptors)} epoch descriptors found ({n_funcs})'
     logger.debug(msg_)
@@ -1435,7 +1449,7 @@ class CNpuNetworkDesc():
 
         if not os.path.isfile(self._filepath):
             msg_ = f'\'{self._filepath}\' is not a regular file'
-            raise ParserNetworkError(msg_)
+            raise ParseError(msg_)
 
         logger.debug('')
         logger.debug('-> CNpuNetworkDesc (v%s), file=\"%s\"', __version__, self._filepath)
@@ -1489,9 +1503,9 @@ class CNpuNetworkDesc():
                         if cur_perf_['mapping'].startswith('NODE_HW'):
                             perfs_['ops'] += cur_perf_['ops']
                             perfs_['compute_cycles'] += cur_perf_['compute_cycles']
-                            perfs_['max_cycles'] += cur_perf_['max_cycles']
+                            perfs_['max_cycles'] += cur_perf_['max_cycles']  # type: ignore[operator]
                             for key, val in cur_perf_['mem_accesses'].items():
-                                if key in perfs_['mem_accesses']:
+                                if key in perfs_['mem_accesses']:  # type: ignore[operator]
                                     val2 = perfs_['mem_accesses'][key]
                                     perfs_['mem_accesses'][key] = tuple(a + b for a, b in zip(val, val2))
                                 else:
@@ -1558,7 +1572,7 @@ class CNpuNetworkDesc():
                     return epoch_desc
         return None
 
-    def memories(self) -> Tuple[int]:
+    def memories(self) -> Tuple[int, int, int, int]:
         """Return requested memories"""
         return (self._internal[0], self._internal[1], self._external[0], self._external[1])
 
@@ -1606,7 +1620,7 @@ class CNpuNetworkDesc():
             ops_dict = ', '.join([f'{v}x {k}' for k, v in ops_dict.items()])
             ops_ = epoch.perfs.get('ops', '')
             if ops_:
-                ops_dict = f'ops={ops_:,}, ' + ops_dict
+                ops_dict = f'ops={ops_:,}, ' + ops_dict  # type: ignore[operator]
             rows_.append([f'{epoch.name}', f'{epoch.type.name}', f'{ops_dict}'])
         epoch_type = ', '.join([f'{v}x {k.name}' for k, v in epoch_type.items()])
 
@@ -1771,7 +1785,8 @@ class CNpuNetworkDesc():
 
     def __str__(self):
         """."""
-        epoch_type = ', '.join([f'{v}x {k.name}' for k, v in self._epoch_type.items()])
+        epoch_type = ', '.join([f'{v}x {k.name}'  # type: ignore[operator, attr-defined]
+                                for k, v in self._epoch_type.items()])
         const_ = f'({_size_int_to_desc(self._internal[1])}, {_size_int_to_desc(self._external[1])})'
         ram_ = f'({_size_int_to_desc(self._internal[0])}, {_size_int_to_desc(self._external[0])})'
         msg_ = f'CNpuNetworkDesc(v{__version__}):'
@@ -1805,57 +1820,44 @@ def parse_c_network_file(args):
 def main():
     """Script entry point."""
 
-    import argparse
+    import time
 
-    sys.path.insert(1, os.path.join(os.path.dirname(__file__)))
+    sys.path.insert(1, os.path.join(os.path.dirname(__file__), '..'))
 
-    from logging_utilities import get_logger
+    from utils import Params, ArgParser
 
     DEFAULT_C_DIR = "st_ai_output/"
 
-    parser = argparse.ArgumentParser()
+    desc = f"CLI for {__title__} v{__version__}"
+    over_args = {}
 
+    # Create the argument parser
+    parser = ArgParser(description=desc,
+                       prog=Path(__file__).stem,
+                       version=f"v{__version__}",
+                       overwrite_args=over_args)
+    
     parser.add_argument('--cfile', '-c', metavar='STR', type=str, help='generated c-file',
                         default=DEFAULT_C_DIR)
 
-    parser.add_argument('--cont', action='store_const', const=1,
+    parser.add_argument('--cont2', action='store_const', const=1,
                         help='Continue on error')
 
-    parser.add_argument('--log', metavar='STR', type=str, nargs='?',
-                        default='no-log',
-                        help='log file')
+    # Parse arguments
+    params: Params = parser.parse_args()
+    params.set_logger(filename=Path(__file__).stem + '.log')
 
-    parser.add_argument('--verbosity', '-v',
-                        nargs='?', const=1, type=int, choices=range(0, 3),
-                        default=1, help="set verbosity level")
-
-    parser.add_argument('--debug', action='store_const', const=1,
-                        help='Enable internal log (DEBUG PURPOSE)')
-
-    parser.add_argument('--no-color', action='store_const', const=1,
-                        help='Disable log color support')
-
-    args = parser.parse_args()
-
-    lvl = logging.WARNING
-    if args.verbosity > 0:
-        lvl = logging.INFO
-    if args.debug:
-        lvl = logging.DEBUG
-
-    if args.log is None:
-        args.log = Path(__file__).stem + '.log'
-    elif isinstance(args.log, str) and args.log == 'no-log':
-        args.log = None
-
-    logger = get_logger(level=lvl, color=not args.no_color, filename=args.log)
-
+    # Call the function associated with the chosen command
+    res = -1  # default return value
     try:
-        res = parse_c_network_file(args)
-    except ErrorException as e:
-        logger.exception(e, stack_info=False, exc_info=args.debug)
-        return -1
-
+        start = time.perf_counter()
+        params.logger.debug(f"{desc} [command: '{params.command}']")
+        res = parse_c_network_file(params)
+    except Exception as e:   # pylint: disable=broad-except
+        params.logger.exception(e, stack_info=False, exc_info=params.debug)
+    finally:
+        end = time.perf_counter()
+        params.logger.info(f":R:Execution time: {end - start:.3f} seconds")
     return res
 
 

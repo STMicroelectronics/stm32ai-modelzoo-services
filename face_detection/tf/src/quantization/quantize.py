@@ -24,15 +24,16 @@ import pathlib
 import keras
 
 from common.optimization import model_formatting_ptq_per_tensor
-from common.utils import tf_dataset_to_np_array
+from common.utils import tf_dataset_to_np_array, get_full_model_path
 from common.quantization import quantize_onnx
 from common.evaluation import model_is_quantized
 from common.onnx_utils import onnx_model_converter
 from face_detection.tf.src.preprocessing import get_quantization_data_loader
+from common.quantization import DataReader
 
 
-
-def _tflite_ptq_quantizer(model: tf.keras.Model = None,
+def _tflite_ptq_quantizer(cfg: DictConfig = None, 
+                         model: tf.keras.Model = None,
                          quantization_ds: tf.data.Dataset = None,
                          output_dir: str = None,
                          export_dir: Optional[str] = None,
@@ -82,8 +83,9 @@ def _tflite_ptq_quantizer(model: tf.keras.Model = None,
     converter = tf.lite.TFLiteConverter.from_keras_model(model)
 
     # Create the output directory
-    tflite_models_dir = Path(os.path.join(output_dir, "{}/".format(export_dir)))
-    tflite_models_dir.mkdir(exist_ok=True, parents=True)
+    tflite_model_path = get_full_model_path(cfg=cfg,
+                                            output_extension="tflite",
+                                            action="quantization")
 
     # Set the quantization types for the input and output
     if quantization_input_type == 'int8':
@@ -107,11 +109,9 @@ def _tflite_ptq_quantizer(model: tf.keras.Model = None,
     tflite_model_quantized = converter.convert()
 
     # Save the quantized model
-    tflite_model_quantized_file = tflite_models_dir / "quantized_model.tflite"
-    tflite_model_quantized_file.write_bytes(tflite_model_quantized)
-    model = tf.lite.Interpreter(model_path=str(tflite_model_quantized_file))
+    tflite_model_path.write_bytes(tflite_model_quantized)
+    model = tf.lite.Interpreter(model_path=str(tflite_model_path))
     model.allocate_tensors()
-    setattr(model, 'model_path', str(tflite_model_quantized_file))
     return model
 
 
@@ -148,14 +148,15 @@ def _quantize_keras_model(cfg: DictConfig, model: tf.keras.Model, extra_options:
     if quantization_granularity == 'per_tensor' and quantization_optimize:
         print("[INFO] : Optimizing the model for improved per_tensor quantization...")
         model = model_formatting_ptq_per_tensor(model_origin=model)
-        models_dir = pathlib.Path(os.path.join(output_dir, "{}/".format(export_dir)))
+        models_dir = pathlib.Path(os.path.join(output_dir, 'auxiliary_models'))
         models_dir.mkdir(exist_ok=True, parents=True)
         model_path = models_dir / "optimized_model.keras"
         model.save(model_path)
         model.model_path = str(model_path)
     cpp = cfg.preprocessing.rescaling
     if cfq.quantizer.lower() == "tflite_converter" and cfq.quantization_type == "PTQ":
-        quantized_model=_tflite_ptq_quantizer(model,
+        quantized_model=_tflite_ptq_quantizer(cfg=cfg,
+                             model=model,
                              quantization_ds=quantization_ds,
                              output_dir=output_dir,
                              export_dir=export_dir,
@@ -164,8 +165,6 @@ def _quantize_keras_model(cfg: DictConfig, model: tf.keras.Model, extra_options:
                              quantization_granularity=cfq.granularity,
                              quantization_input_type=cfq.quantization_input_type,
                              quantization_output_type=cfq.quantization_output_type)
-        quantized_model_path = os.path.join(output_dir, export_dir, "quantized_model.tflite")
-        print("Quantized model path:", quantized_model_path)
         return quantized_model
     elif cfq.quantizer.lower() == "onnx_quantizer" and cfq.quantization_type == "PTQ":
         # Convert the dataset to numpy array
@@ -174,14 +173,15 @@ def _quantize_keras_model(cfg: DictConfig, model: tf.keras.Model, extra_options:
             data, _ = tf_dataset_to_np_array(quantization_ds, labels_included=True, nchw=True)
         else:
             data = None
-        cfg.model.model_path = os.path.join(output_dir, 'converted_model', 'converted_model.onnx')
+        cfg.model.model_path = os.path.join(output_dir, 'auxiliary_models', 'converted_model.onnx')
         static_input_shape = model.inputs[0].shape
         # opset 17 is the most recent opset we can support (so far) with tf2onnx 1.16.1
-        onnx_model_converter(input_model_path=model.model_path, target_opset=target_opset,
-                             output_dir=cfg.model.model_path, static_input_shape=static_input_shape)         
+        onnx_model_converter(input_model_path=model.model_path, target_opset=17,
+                             output_dir=cfg.model.model_path, static_input_shape=static_input_shape)       
+        datareader = DataReader(quantization_samples=data, model_path=cfg.model.model_path)  
         quantized_model = quantize_onnx(configs=cfg, 
                                         model_path=cfg.model.model_path,
-                                        quantization_samples=data, 
+                                        quantization_samples=datareader, 
                                         extra_options=extra_options)
         return quantized_model
     else:
@@ -224,7 +224,8 @@ def _quantize_onnx_model(cfg, model, extra_options: dict = None):
     elif cfq.quantizer.lower() == "onnx_quantizer" and cfq.quantization_type == "PTQ":
         # Quantize the model
         cfg.model.model_path = model.model_path
-        quantized_model=quantize_onnx(quantization_samples=data, 
+        datareader = DataReader(quantization_samples=data, model_path=cfg.model.model_path)  
+        quantized_model=quantize_onnx(quantization_samples=datareader, 
                                       model_path=cfg.model.model_path,
                                       configs=cfg, 
                                       extra_options=extra_options)

@@ -8,3 +8,4 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 from .ic_trainer import * # so that trainer can be registered
+from .autodnn_trainer import *

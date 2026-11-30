@@ -1,0 +1,42 @@
+general:
+  project_name: gaze_estimation
+  display_figures: false
+
+operation_mode: evaluation
+
+model:
+  framework: torch
+  model_name: st_resnetmicro_actrelu_pt
+  input_shape: [3, 224, 224]
+  model_precision: float32
+
+dataset:
+  dataset_name: ethxgaze
+  data_dir: /local/data/mz_datasets/gaze_estimation/xgaze_224
+  test_split: test_person_specific # takes also test as an option
+  reference_path: /local/data/mz_datasets/gaze_estimation/xgaze_224/ETH-XGaze
+  workers: 8
+  pin_mem: false
+
+preprocessing:
+  rescaling: {scale: 1/255, offset: 0}
+  resizing: {interpolation: bilinear, aspect_ratio: fit}
+  color_mode: rgb
+  normalization:
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+evaluation:
+  target: host # host, stedgeai_host, stedgeai_n6, stedgeai_h7p
+  input_type: float32 # QDQ INT8 models also have float32 external I/O.
+  output_type: float32
+  input_chpos: chfirst
+  output_chpos: chlast
+  max_samples: null # Set a positive integer for a quick smoke evaluation.
+
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+hydra:
+  run:
+    dir: ./experiments_outputs/evaluation/${model.model_name}/${now:%Y_%m_%d_%H_%M_%S_%f}

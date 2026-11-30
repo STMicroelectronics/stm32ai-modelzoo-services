@@ -10,3 +10,4 @@
 from .onnx_evaluator import *
 from .tflite_evaluator import *
 from .keras_evaluator import *
+from .autodnn_evaluator import *

@@ -1,0 +1,61 @@
+operation_mode: prediction
+
+# ---------------- General Configuration ---------------- #
+general:
+  project_name: '' 
+  saved_models_dir: "bisenetv2_cocostuff_pt"
+  global_seed: 42
+  display_figures: False
+  
+
+# ---------------- Model Configuration ---------------- #
+model:
+  framework: "torch"
+  model_name: "bisenetv2_pt"
+  pretrained: True
+  pretrained_dataset_name: "cocostuff"
+  input_shape: [3, 640, 640]
+  model_precision: w8a8_ptq
+  use_sync_bn: true
+  model_type: "" # not used for torch, but required for parsing
+  
+# ---------------- Dataset Configuration ---------------- #
+dataset:
+  num_classes: 171
+  class_names: ""
+  prediction_path: "./datasets/coco/images/val2017"
+  dataset_name: cocostuff
+  num_workers: 8
+  scales: [0.75, 2.0]
+  eval_scales: [1.0]
+
+# ---------------- Preprocessing Configuration ---------------- #
+preprocessing:
+  mean: [0.46962251, 0.4464104, 0.40718787]
+  std: [0.27469736, 0.27012361, 0.28515933]
+  color_mode: rgb
+  rescaling: {scale: 1/127.5, offset: -1} # NOT USED: added only for parser satisfaction
+  resizing: # NOT USED: added only for parser satisfaction
+    aspect_ratio: fit
+    interpolation: bilinear  
+
+prediction:
+   profile: default
+   input_type: uint8     # int8 / uint8 / float32
+   output_type: int8     # int8 / uint8 / float32
+   input_chpos: chlast   # chlast / chfirst
+   output_chpos: chlast  # chlast / chfirst
+   target: stedgeai_n6 # host, stedgeai_host, stedgeai_n6
+
+tools:
+   stedgeai:
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+
+# ---------------- MLFlow ---------------- #
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+# ---------------- Hydra ---------------- #
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

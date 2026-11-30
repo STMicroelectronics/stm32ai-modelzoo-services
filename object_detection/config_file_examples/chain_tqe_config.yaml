@@ -14,14 +14,15 @@ model:
 
 dataset:
   dataset_name: coco
-  format: tfs
+  dataset_subsetname: person
+  format: darknet_yolo
   class_names: [person]
-  train_images_path: /local/data/mini_od_person/tfs/train/images
-  train_annotations_path: /local/data/mini_od_person/tfs/train/annotations
-  val_images_path: /local/data/mini_od_person/tfs/test/images
-  val_annotations_path: /local/data/mini_od_person/tfs/test/annotations
-  test_images_path: /local/data/mini_od_person/tfs/test/images
-  test_annotations_path: /local/data/mini_od_person/tfs/test/annotations
+  train_images_path: /local/data/mini_od_person/train/images
+  train_annotations_path: /local/data/mini_od_person/train/annotations
+  val_images_path: /local/data/mini_od_person/test/images
+  val_annotations_path: /local/data/mini_od_person/test/annotations
+  test_images_path: /local/data/mini_od_person/test/images
+  test_annotations_path: /local/data/mini_od_person/test/annotations
   quantization_path: ./datasets/od_coco_2017_person/quantization
   quantization_split: 0.05
 
@@ -64,7 +65,7 @@ data_augmentation:
 training:
   dropout: null
   batch_size: 64
-  epochs: 500
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.0025
@@ -89,7 +90,6 @@ postprocessing:
   plot_metrics: false
   max_detection_boxes: 100
       
-
 quantization:
    quantizer: TFlite_converter
    quantization_type: PTQ
@@ -98,8 +98,8 @@ quantization:
    export_dir: quantized_models
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

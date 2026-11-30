@@ -10,7 +10,6 @@
 import os
 from omegaconf import DictConfig
 
-
 def prepare_kwargs_for_model(cfg: DictConfig):
 
     dropout = cfg.training.dropout if cfg.training and 'dropout' in cfg.training else None

@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2021 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -1170,34 +1170,3 @@ def _unpack32bits_vector(vec, bin_op, count):
             shift -= 1
         shift = 31
     return bin_op(np.array(res))
-
-
-def st_neural_art_node_type_to_str(op_type_id):
-    """  # noqa: DAR005
-    Return a human readable description of a ST Neural ART-node
-
-    Parameters
-    ----------
-    op_type_id
-        EPOCH operator id/index
-
-    Returns
-    -------
-    str
-        human readable description of the c-node
-    """
-    id_ = op_type_id & 0xF
-    desc_ = ''  # default name (HW epoch)
-    if id_ == 1:  # Extra HW epoch
-        sub_id = (op_type_id & 0xFFFF) >> 4
-        desc_ += f'epoch (extra HW.{sub_id})'
-    elif id_ == 2:  # SW epoch
-        desc_ += 'epoch (SW)'
-    elif id_ == 3:  # hybrid epoch
-        desc_ += 'epoch (HYBRID)'
-    elif id_ == 4:  # epoch controller
-        desc_ += 'epoch (EC)'
-    else:  # default HW
-        desc_ += 'epoch'
-
-    return desc_

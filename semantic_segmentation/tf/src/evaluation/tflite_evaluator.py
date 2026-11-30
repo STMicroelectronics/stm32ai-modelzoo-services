@@ -17,12 +17,13 @@ warnings.filterwarnings("ignore")
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 
 import tensorflow as tf
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import tqdm
 
 from common.utils import (
     ai_runner_interp, ai_interp_input_quant, ai_interp_outputs_dequant, log_to_file) 
-from semantic_segmentation.tf.src.evaluation import prediction_accuracy_on_batch, iou_per_class
+from semantic_segmentation.tf.src.evaluation import prediction_accuracy_on_batch, iou_per_class, update_confusion, compute_miou
 from semantic_segmentation.tf.src.preprocessing import preprocess_input, postprocess_output_values
 from semantic_segmentation.tf.src.utils import ai_runner_invoke
 
@@ -47,7 +48,10 @@ class TFLiteQuantizedModelEvaluator:
         self.display_figures = cfg.general.display_figures
         self.eval_ds = None
         self.name_ds = None
-
+        self.num_classes = len(self.class_names)
+        self.ignore_label = 255
+        
+        
     def _prepare_evaluation(self):
         """
         Prepares the evaluation process by selecting the appropriate dataset.
@@ -93,9 +97,10 @@ class TFLiteQuantizedModelEvaluator:
 
         accuracy_list = []
         iou_global_window = []
-        num_classes = len(self.class_names)
         images_full = []
         predictions_all = []
+        confusion = np.zeros((self.num_classes, self.num_classes), dtype=np.int64)
+        
         for (images, mask) in tqdm.tqdm(self.eval_ds, total=len(self.eval_ds)):
             for img, msk in zip(images, mask):
                 if target == "host":
@@ -126,10 +131,11 @@ class TFLiteQuantizedModelEvaluator:
                 accuracy = prediction_accuracy_on_batch(pred_mask, true_mask)
                 accuracy_list.append(accuracy)
 
-                ious_per_image = iou_per_class(pred_mask, true_mask, num_classes)
+                ious_per_image = iou_per_class(pred_mask, true_mask, self.num_classes)
                 if ious_per_image:
                     for iou in ious_per_image:
                         iou_global_window.append(iou)
+                confusion += update_confusion(self.num_classes, self.ignore_label, pred_mask, true_mask)
 
         # Saves evaluation dataset in a .npy
         if "evaluation" in self.cfg and self.cfg.evaluation:
@@ -154,16 +160,20 @@ class TFLiteQuantizedModelEvaluator:
 
         avg_accuracy = np.mean(accuracy_list)
         avg_iou = np.mean(iou_global_window) if iou_global_window else 0  # Handle case with no IoU scores
-
+        miou = compute_miou(confusion)
+        
         print(f"[INFO] : Quantized model accuracy on {self.name_ds} = {round(avg_accuracy * 100, 2)}%")
         print(f"[INFO] : Quantized model average IoU on all classes on {self.name_ds} = {round(avg_iou * 100, 2)}%")
+        print(f"[INFO] : Quantized model mean IoU on {self.name_ds} = {round(miou*100, 2)}%")
         mlflow.log_metric(f"quantized_acc_{self.name_ds}", round(avg_accuracy * 100, 2))
         mlflow.log_metric(f"quantized_avg_iou_{self.name_ds}", round(avg_iou * 100, 2))
+        mlflow.log_metric(f"quantized_miou_{self.name_ds}", round(miou*100, 2))
         log_to_file(self.output_dir, f"Tflite quantized model {self.name_ds}:")
         log_to_file(self.output_dir, f"Quantized model accuracy : {round(avg_accuracy * 100, 2)}%")
         log_to_file(self.output_dir, f"Quantized model average IoU on all classes : {round(avg_iou * 100, 2)}% ")
-
-        return avg_accuracy, avg_iou
+        log_to_file(self.output_dir, f"Quantized model mean IoU : {round(miou*100, 2)}% ")
+        
+        return avg_accuracy, avg_iou, miou
 
     def evaluate(self):
         """
@@ -173,8 +183,8 @@ class TFLiteQuantizedModelEvaluator:
             float: Accuracy of the quantized model on the evaluation dataset.
         """
         self._prepare_evaluation()      # Prepare the evaluation process
-        acc = self._run_evaluate()      # Run the evaluation
+        acc, avg_iou, miou = self._run_evaluate()      # Run the evaluation
         print('[INFO] : Evaluation complete.')
-        return acc  # Return the accuracy
+        return acc, avg_iou, miou  # Return the accuracy
     
 

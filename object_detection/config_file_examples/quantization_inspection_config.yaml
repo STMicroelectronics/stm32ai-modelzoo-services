@@ -6,13 +6,14 @@ general:
 
 model:
   model_type: st_yoloxn
-  model_path: ../../stm32ai-modelzoo/object_detection/st_yoloxn/ST_pretrainedmodel_public_dataset/coco_2017_person/st_yoloxn_d033_w025_192/st_yoloxn_d033_w025_192.keras
+  model_name: st_yoloxn_d033_w025
+  input_shape: (192,192,3)
 
 operation_mode: quantization
 
 dataset:
   dataset_name: coco
-  format: tfs
+  dataset_subsetname: person
   class_names: [person]
   quantization_path: /local/data/od_coco_2017_person/train
 
@@ -32,8 +33,6 @@ quantization:
   target_opset: 21
   granularity: per_channel
   export_dir: quantized_models
-  quantization_input_type: uint8
-  quantization_output_type: float
   onnx_quant_parameters:
     weightType: Int4  # Int4, UInt4, Int8, UInt8, Int16, UInt16
     activType: Int8   # Int4, UInt4, Int8, UInt8, Int16, UInt16
@@ -59,8 +58,8 @@ postprocessing:
   max_detection_boxes: 100
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

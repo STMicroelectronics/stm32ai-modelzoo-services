@@ -8,3 +8,5 @@
 
 from .st_conv import get_st_conv
 from .st_dense import get_st_dense_model
+from .custom_model import get_custom_model
+from .utils import prepare_kwargs_for_model

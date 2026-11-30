@@ -161,7 +161,11 @@ def predict(cfg: DictConfig = None, model: tf.keras.Model = None) -> None:
         model = tf.keras.models.load_model(model_path)
     elif file_extension == ".tflite":
         # Load the Tflite model and allocate tensors
-        interpreter_quant = tf.lite.Interpreter(model_path=model_path)
+#        interpreter_quant = tf.lite.Interpreter(model_path=model_path)
+        # XNNPACK fails to prepare some quantized graphs; use built-in kernels without default delegates.
+        interpreter_quant = tf.lite.Interpreter(
+            model_path=model_path,
+            experimental_op_resolver_type=tf.lite.experimental.OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES)
         interpreter_quant.allocate_tensors()
         input_details = interpreter_quant.get_input_details()[0]
         input_index_quant = input_details["index"]

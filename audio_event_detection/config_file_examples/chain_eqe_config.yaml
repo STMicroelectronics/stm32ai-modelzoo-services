@@ -9,11 +9,12 @@ general:
   display_figures: True 
   batch_size: 16 # This is used to batch the eval dataset
 
-operation_mode: chain_eqe #chain_tqeb
-#choices=['training' , 'evaluation', 'prediction', 'deployment', 'quantization', 'benchmarking',
-#        'chain_tqeb','chain_tqe',' chain_eqe','chain_qb','chain_eqeb','chain_qd ']
+operation_mode: chain_eqe 
+
 model: 
-  model_path:  ../../stm32ai-modelzoo/audio_event_detection/yamnet/ST_pretrainedmodel_public_dataset/esc10/yamnet_e256_64x96_tl/yamnet_e256_64x96_tl.keras
+  model_name: yamnet_e256
+  input_shape: (64, 96, 1)
+  pretrained: true
 
 dataset:
   dataset_name: esc10
@@ -38,7 +39,6 @@ dataset:
   test_audio_path:  
   test_csv_path: 
 
-  multi_label: False 
   use_garbage_class: False 
   n_samples_per_garbage_class: 2
   expand_last_dim: True
@@ -72,7 +72,6 @@ feature_extraction:
   norm: None
   htk : True
   to_db : False
-  include_last_patch: False
 
 quantization:
   quantizer: TFlite_converter
@@ -82,8 +81,8 @@ quantization:
   export_dir: quantized_models
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

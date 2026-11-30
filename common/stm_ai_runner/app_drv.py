@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2022 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -25,7 +25,7 @@ class AppDriver(AiRunnerDriver):
     """Class to handle generic application"""
 
     def __init__(self, parent):
-        self._app = None
+        self._app = ''
         self._info = None
         self._sample_counter = 0
         super(AppDriver, self).__init__(parent)
@@ -252,7 +252,7 @@ class AppDriver(AiRunnerDriver):
 
         return self._info
 
-    def invoke_sample(self, _s_inputs, **kwargs):
+    def invoke_sample(self, s_inputs, **kwargs):
         """  # noqa: DAR101
         Invoke the c-network with a given input (sample mode)
 

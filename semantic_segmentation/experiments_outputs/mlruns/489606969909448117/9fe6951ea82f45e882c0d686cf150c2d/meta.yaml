@@ -1,0 +1,14 @@
+artifact_uri: file:C:/Users/boutichk/new_repos/stm32ai-modelzoo-services/semantic_segmentation/experiments_outputs/mlruns/489606969909448117/9fe6951ea82f45e882c0d686cf150c2d/artifacts
+end_time: 1793359938018
+entry_point_name: ''
+experiment_id: '489606969909448117'
+lifecycle_stage: active
+run_id: 9fe6951ea82f45e882c0d686cf150c2d
+run_name: '2026_10_30_12_31_30'
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1793359896420
+status: 3
+tags: []
+user_id: boutichk

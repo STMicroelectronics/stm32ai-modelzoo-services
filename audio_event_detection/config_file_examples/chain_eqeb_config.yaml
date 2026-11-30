@@ -14,7 +14,9 @@ operation_mode: chain_eqeb #chain_tqeb
 #        'chain_tqeb','chain_tqe',' chain_eqe','chain_qb','chain_eqeb','chain_qd ']
 
 model: 
-  model_path:  ../../stm32ai-modelzoo/audio_event_detection/yamnet/ST_pretrainedmodel_public_dataset/esc10/yamnet_e256_64x96_tl/yamnet_e256_64x96_tl.keras
+  model_name: yamnet_e256
+  input_shape: (64, 96, 1)
+  pretrained: true
 
 dataset:
   dataset_name: esc10
@@ -40,7 +42,6 @@ dataset:
   test_audio_path:  # Optional
   test_csv_path:  # Optional
 
-  multi_label: False 
   use_garbage_class: False 
   n_samples_per_garbage_class: 2
   expand_last_dim: True
@@ -74,8 +75,6 @@ feature_extraction:
   norm: None
   htk : True
   to_db : False
-  include_last_patch: False
-
 
 quantization:
   quantizer: TFlite_converter
@@ -88,15 +87,15 @@ tools:
   stedgeai:
     optimization: balanced
     on_cloud: True
-    path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-  path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking:
   board: B-U585I-IOT02A
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

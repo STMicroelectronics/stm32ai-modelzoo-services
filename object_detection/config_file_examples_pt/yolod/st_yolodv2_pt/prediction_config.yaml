@@ -14,9 +14,10 @@ model:
   # ['st_yolodv2milli_actrelu_pt', 'st_yolodv2tiny_actrelu_pt']
   model_name: st_yolodv2milli_actrelu_pt 
   pretrained: True
-  pretrained_dataset: coco # this yaml is for coco style annotation only 
+  pretrained_dataset_name: coco # this yaml is for coco style annotation only 
   input_shape: [3, 640, 640]  # (channel, height, width)
   pretrained_input_shape : [3, 640, 640]
+  model_precision: float32
   num_classes: 80 # number of classes 
 
 # ---------------- Dataset Configuration ---------------- #
@@ -51,8 +52,8 @@ postprocessing:
   max_detection_boxes: 100
 
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

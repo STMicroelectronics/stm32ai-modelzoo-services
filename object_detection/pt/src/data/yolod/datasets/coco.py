@@ -14,9 +14,8 @@ import os
 
 import cv2
 import numpy as np
-from pycocotools.coco import COCO
+from faster_coco_eval import COCO
 from .datasets_wrapper import CacheDataset, cache_read_img
-
 
 def remove_useless_info(coco):
     """

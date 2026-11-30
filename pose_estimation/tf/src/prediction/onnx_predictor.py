@@ -14,7 +14,7 @@ import numpy as np
 import tensorflow as tf
 from hydra.core.hydra_config import HydraConfig
 from common.utils import ai_runner_interp, ai_interp_input_quant, ai_interp_outputs_dequant
-from pose_estimation.tf.src.utils import ai_runner_invoke, skeleton_connections_dict, stm32_to_opencv_colors_dict
+from pose_estimation.tf.src.utils import ai_runner_invoke, get_skeleton_connections, describe_known_skeletons, stm32_to_opencv_colors_dict
 from pose_estimation.tf.src.postprocessing  import spe_postprocess, heatmaps_spe_postprocess, yolo_mpe_postprocess, hand_landmarks_postprocess, head_landmarks_postprocess
 
 # Suppress warnings and TensorFlow logs for cleaner output
@@ -188,13 +188,12 @@ class ONNXModelPredictor:
                 y2 = int((y + h/2)*height)
             if img_id==0:
                 kpts_nbr = self.cfg.dataset.keypoints if (self.cfg.dataset.keypoints is not None and self.cfg.dataset.keypoints==len(xx)) else len(xx)
-                try:
-                    self.skeleton_connections = skeleton_connections_dict[self.class_name][kpts_nbr]
-                except:
-                    list_of_connections=''
-                    for s in skeleton_connections_dict : list_of_connections += s+": "+str(list(skeleton_connections_dict[s].keys()))+" | "
-                    print(f'Skeleton for the class [{self.class_name}] & number of keypoints [{kpts_nbr}] is unknown -> use {list_of_connections[:-2]}')
-                    print('You can add your own in the utils/connections.py file')
+                skeleton = get_skeleton_connections(self.class_name, kpts_nbr, getattr(self.cfg.dataset, 'skeleton_connections', None))
+                if skeleton is None:
+                    print(f'Skeleton for the class [{self.class_name}] & number of keypoints [{kpts_nbr}] is unknown, only the keypoints are drawn. Known skeletons -> {describe_known_skeletons()}')
+                    print('You can set `skeleton_connections` in the dataset section of your configuration file or add your own in the utils/connections.py file')
+                else:
+                    self.skeleton_connections = skeleton
             if not tf.reduce_all(tf.constant(pp)==0):
                 for i in range(0,len(xx)):
                     if float(pp[i])>threshSkeleton:

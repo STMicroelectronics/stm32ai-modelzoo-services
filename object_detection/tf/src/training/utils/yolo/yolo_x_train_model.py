@@ -57,7 +57,7 @@ class YoloXTrainingModel(tf.keras.Model):
         self.metrics_data = ObjectDetectionMetricsData(
                 num_labels, max_detection_boxes, num_classes, self.num_detections, val_dataset_size, batch_size, name="metrics_data")
 
-    def add_loss(self, autodnn_loss):
+    def set_additional_loss_fn(self, autodnn_loss):
         self.autodnn_loss = autodnn_loss
 
     def get_metrics_data(self):
@@ -83,6 +83,7 @@ class YoloXTrainingModel(tf.keras.Model):
     def train_step(self, data):
         # GT boxes coords are normalized (x1, y1, x2, y2).
         images, gt_labels = data
+        gt_labels = gt_labels[..., 3:]  # Remove image id , width, and height from gt_labels, since they are not used in the loss computation
         image_size = tf.shape(images)[1:3]
 
         if self.data_augmentation_cfg is not None:
@@ -127,11 +128,11 @@ class YoloXTrainingModel(tf.keras.Model):
                                 per_level_masks[i][0],
                                 per_level_masks[i][1],
                                 current_image_size)
-                if self.autodnn_loss is None:
-                    tloss = tloss + fmap_loss
-                else:
-                    tloss = tloss + fmap_loss + self.autodnn_loss(self.model)
-        loss = tloss                    
+                tloss = tloss + fmap_loss
+            if self.autodnn_loss is not None:
+                tloss = tloss + self.autodnn_loss(self.model)
+        
+            loss = tloss                    
         # Compute gradients and update weights
         trainable_vars = self.trainable_variables
         gradients = tape.gradient(loss, trainable_vars)
@@ -145,6 +146,7 @@ class YoloXTrainingModel(tf.keras.Model):
 
     def test_step(self, data):        
         images, gt_labels = data
+        gt_labels = gt_labels[..., 3:]  # Remove image id , width, and height from gt_labels, since they are not used in the loss computation
         image_size = tf.shape(images)[1:3]
                 
         # Convert GT boxes coordinates to (x, y, w, h)
@@ -170,10 +172,10 @@ class YoloXTrainingModel(tf.keras.Model):
                             per_level_masks[i][0],
                             per_level_masks[i][1],
                             image_size)
-            if self.autodnn_loss is None:
-                vloss = vloss + fmap_loss
-            else:
-                vloss = vloss + fmap_loss + self.autodnn_loss(self.model)
+            vloss = vloss + fmap_loss
+    
+        if self.autodnn_loss is not None:
+            vloss = vloss + self.autodnn_loss(self.model)
         val_loss = vloss
 
         # Decode the predictions
@@ -197,6 +199,78 @@ class YoloXTrainingModel(tf.keras.Model):
         
         return {'loss': self.val_loss_tracker.result()}
 
+    def calculate_gradients(self, data_loader, num_stop=10000) -> list[tf.Tensor]:
+        num_data = 0
+        accumulated_gradients = [tf.zeros_like(weight) for weight in self.trainable_weights]
+        for data in data_loader:
+            if num_data > num_stop:
+                break
+            # NOTE: loop body copied from train_step() -- only last step of applying gradients to optimizer is removed
+            # GT boxes coords are normalized (x1, y1, x2, y2).
+            images, gt_labels = data
+            gt_labels = gt_labels[..., 3:]
+            image_size = tf.shape(images)[1:3]
+
+            batch_size = images[0].shape[0] if isinstance(images, list | tuple) else images.shape[0]            
+
+            if self.data_augmentation_cfg is not None:
+                current_image_size = tf.cast([self.batch_info[1],self.batch_info[2]],tf.int32)
+                # The data augmentation function takes absolute (x1, y1, x2, y2) coordinates.
+                classes = gt_labels[..., 0:1]
+                boxes = bbox_normalized_to_abs_coords(gt_labels[..., 1:], image_size=image_size)
+                gt_labels = tf.concat([classes, boxes], axis=-1)
+                                
+                images, gt_labels_aug = data_augmentation(
+                            images,
+                            gt_labels,
+                            config=self.data_augmentation_cfg,
+                            pixels_range=self.pixels_range,
+                            batch_info=self.batch_info)
+
+                # Normalize the augmented boxes
+                boxes_aug = bbox_abs_to_normalized_coords(gt_labels_aug[..., 1:], image_size=current_image_size)
+                gt_labels = tf.concat([classes, boxes_aug], axis=-1)
+            else:
+                current_image_size = image_size
+
+            # Convert GT boxes coordinates to (x, y, w, h)
+            # GT classes are last in the Darknet labels format.
+            gt_boxes = bbox_corners_to_center_coords(gt_labels[..., 1:], abs_corners=False)
+            gt_labels_loss = tf.concat([gt_boxes, gt_labels[..., 0:1]], axis=-1)
+            
+            per_level_masks =[]
+            for i, ns in  enumerate(self.network_stride):
+                detectors_mask_matching_true_boxes = get_detector_mask(gt_labels_loss, self.anchors[i], image_size=current_image_size, network_stride=ns)
+                per_level_masks.append(detectors_mask_matching_true_boxes)
+
+
+            with tf.GradientTape() as tape:
+                tloss = 0
+                predictions = self.model(images, training=False)
+                for i , prediction in enumerate(predictions):
+                    fmap_loss = yolo_loss(self.anchors[i],
+                                    self.num_classes, 
+                                    prediction,
+                                    gt_labels_loss,
+                                    per_level_masks[i][0],
+                                    per_level_masks[i][1],
+                                    current_image_size)
+                    tloss = tloss + fmap_loss
+                if self.autodnn_loss is not None:
+                    tloss = tloss + self.autodnn_loss(self.model)
+                loss = tloss                    
+            # Compute gradients and update weights
+            trainable_vars = self.trainable_variables
+            gradients = tape.gradient(loss, trainable_vars)
+            for i, grad in enumerate(gradients):
+                if grad is not None:
+                    accumulated_gradients[i] += grad * float(batch_size)
+            num_data += float(batch_size)
+
+        # Normalize gradients by number of samples
+        accumulated_gradients = [accumulated_gradient / num_data for accumulated_gradient in accumulated_gradients]
+
+        return accumulated_gradients
     # List trackers here to avoid the need for calling reset_state()
     @property
     def metrics(self):

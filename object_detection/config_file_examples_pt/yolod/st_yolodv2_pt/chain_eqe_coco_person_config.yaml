@@ -9,15 +9,17 @@ model:
   model_name: st_yolodv2tiny_actrelu_pt 
   pretrained: True
   # dataset name coco_person is for pretrained dataset coco_person
-  pretrained_dataset: coco_person # this yaml is for coco style annotation only 
+  pretrained_dataset_name: coco_person
   input_shape: [3, 192, 192]  # (channel, height, width)
   pretrained_input_shape : [3, 192, 192]
+  model_precision: float32
   num_classes: 1 # number of classes 
 
 # ---------------- Dataset Configuration ---------------- #
 dataset:
   format : coco # coco for 'coco_person' and 'coco'
   dataset_name : coco # coco for 'coco_person' and 'coco'
+  dataset_subsetname: person # person for 'coco_person' and keep empty for 'coco'
   class_names: ["person"]
   num_workers: 1  # Set worker to 4  training process costs a lot of memory, reduce this value.
   training_path : "" # just required to pass parsing
@@ -48,16 +50,14 @@ postprocessing:
 # ---------------- quantization Configuration ---------------- #
 quantization:
   quantizer: onnx_quantizer
-  target_opset: 17
-  granularity: per_channel #per_channel
+  target_opset: 21
+  granularity: per_channel
   quantization_type: PTQ
-  quantization_input_type: float 
-  quantization_output_type: float
   export_dir: quantized_models
 
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

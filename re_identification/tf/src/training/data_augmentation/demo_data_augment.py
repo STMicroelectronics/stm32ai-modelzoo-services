@@ -216,7 +216,7 @@ def demo_data_augmentation(dataset_path, grayscale=None, num_images=None, output
                            "framework": "tf" },
                 "operation_mode": "training",
                 "dataset": {
-                    "name": "DeepSportradar",
+                    "name": "deepsportradar",
                     "training_path": dataset_path,
                     "validation_path": None,
                     "quantization_path": None,

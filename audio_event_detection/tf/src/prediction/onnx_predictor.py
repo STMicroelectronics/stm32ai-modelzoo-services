@@ -34,7 +34,7 @@ class AEDONNXPredictor(BaseAEDPredictor):
         model : onnxruntime.InferenceSession
             ONNX runtime session used for prediction.
         dataloaders : dict
-            Contains `pred_ds`, `pred_clip_labels`, `pred_filenames`.
+            Contains `predict`, `pred_clip_labels`, `pred_filenames`.
         """
 
         super().__init__(cfg=cfg,

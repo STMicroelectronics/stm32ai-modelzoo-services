@@ -9,4 +9,5 @@
 from .yolov2t import get_yolov2t
 from .st_yoloxn import get_st_yoloxn
 from .st_yololcv1 import get_st_yololcv1
-from .utils import prepare_kwargs_for_model, model_family, load_model_for_training
+from .utils import prepare_kwargs_for_model, model_family
+

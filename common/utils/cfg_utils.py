@@ -14,14 +14,14 @@ from typing import Dict, List
 from munch import DefaultMunch
 from omegaconf import DictConfig
 from pathlib import Path
+import pathlib
 import re
 import numpy as np
 import requests
 from hydra.core.hydra_config import HydraConfig
+from omegaconf import DictConfig, OmegaConf
 
-
-STEDGEAI_VERSION_DEV_CLOUD = "4.0.0"
-
+STEDGEAI_VERSION_DEV_CLOUD = "4.1.0"
 
 aspect_ratio_dict = {"fit": "ASPECT_RATIO_FIT",
                      "crop": "ASPECT_RATIO_CROP",
@@ -358,7 +358,7 @@ def parse_tools_section(cfg: DictConfig,
         if not cfg.stedgeai.on_cloud:
             if not os.path.isfile(cfg.stedgeai.path_to_stedgeai):
                 print(cfg.stedgeai.path_to_stedgeai)
-                raise ValueError("Path for `stedgeai.exe` does not exist.\n"
+                raise ValueError("Path for `stedgeai` executable does not exist.\n"
                                 "Please check the cfg.tools.stedgeai section!")
         
         # Patch to support stedgeai with legacy naming stm32ai : reconstruct stm32ai dictionnary
@@ -397,7 +397,9 @@ def parse_quantization_section(cfg: DictConfig,
     '''
     required = [x for x in legal if x not in ["export_dir", "granularity", "optimize", "target_opset", "operating_mode",
                                               "onnx_quant_parameters", "op_types_to_quantize", "onnx_extra_options",
-                                              "iterative_quant_parameters"]]
+                                              "quantization_input_type", "quantization_output_type", "iterative_quant_parameters", 
+                                              "created_dataset_path", "calib_dataset_search_parameters"]]
+
     check_config_attributes(cfg, specs={"legal": legal, "all": required}, section="quantization")
 
     # Set default values of missing optional arguments
@@ -406,7 +408,7 @@ def parse_quantization_section(cfg: DictConfig,
     if not cfg.granularity:
         cfg.granularity = "per_channel"
     cfg.optimize = cfg.optimize if cfg.optimize is not None else False
-    cfg.target_opset = cfg.target_opset if cfg.target_opset is not None else 17
+    cfg.target_opset = cfg.target_opset if cfg.target_opset is not None else 21
     cfg.operating_mode = cfg.operating_mode if cfg.operating_mode else 'default'
 
     # Check the quantizer name
@@ -454,7 +456,7 @@ def parse_evaluation_section(cfg: DictConfig,
     if not cfg.gen_npy_output:
         cfg.gen_npy_output = False
     if not cfg.profile:
-        cfg.profile = "profile_O3"
+        cfg.profile = "default"
     if not cfg.input_type:
         cfg.input_type = "uint8"
     if not cfg.output_type:
@@ -465,6 +467,10 @@ def parse_evaluation_section(cfg: DictConfig,
         cfg.output_chpos = "chlast"
     if not cfg.target:
         cfg.target = "host"
+    # `-b 1` (single random sample) made the on-target Cross accuracy report's cos/rmse/mae
+    # structurally meaningless (a 1-item cosine is always +-1). Default to a real batch instead.
+    if not cfg.batch_size:
+        cfg.batch_size = 10
 
 
 def parse_top_level(cfg: DictConfig, 
@@ -488,14 +494,14 @@ def parse_top_level(cfg: DictConfig,
     if cfg.operation_mode is None:
         raise ValueError("\nExpecting a value for `operation_mode` attribute\n"
                          f"Supported modes: {mode_choices}{message}")
-    # [KH]: to be added when all use cases have model section]
-    # # Check that the model section is present and has a value
-    # if "model" not in cfg:
-    #     raise ValueError("\nMissing `model` section at the top level of your configuration file.\n"
-    #                      f"Please check your configuration file.{message}")
-    # if cfg.model is None:
-    #     raise ValueError("\nExpecting a value for `model` section at the top level of your configuration file.\n"
-    #                      f"Please check your configuration file.{message}")
+    if cfg.operation_mode != "model_search":
+        # Check that the model section is present and has a value
+        if "model" not in cfg:
+            raise ValueError("\nMissing `model` section at the top level of your configuration file.\n"
+                                f"Please check your configuration file.{message}")
+        if cfg.model is None:
+            raise ValueError("\nExpecting a value for `model` section at the top level of your configuration file.\n"
+                                f"Please check your configuration file.{message}")
 
     # Check that the value of operation_mode is valid 
     mode = cfg.operation_mode
@@ -504,10 +510,7 @@ def parse_top_level(cfg: DictConfig,
                          f"Supported modes: {mode_choices}{message}")
 
     # Attributes usable at the top level
-    required = ["mlflow"]    # [KH]: should include model later] #, "model"]
-#    if mode not in mode_groups.training:
-#        # We need the 'general' section to provide model_path.
-#        required += ["general",]
+    required = ["mlflow"]   
     if mode != "benchmarking":
         # Need the preprocessing & feature extraction sections (when available)
         required += ["preprocessing"]
@@ -547,9 +550,7 @@ def parse_general_section(cfg: DictConfig,
         required (List): UC specific required attributes
         output_dir (str): output directory for the current run
     '''
-#    # Usage of the model_path attribute in training modes
-#    # is checked when parsing the 'training' section.
-#    required.append("model_path") if not mode_groups.training else []
+
     check_config_attributes(cfg, specs={"legal": legal, "all": required}, section="general")
 
     # Set default values of missing optional attributes
@@ -563,10 +564,12 @@ def parse_general_section(cfg: DictConfig,
     cfg.display_figures = cfg.display_figures if cfg.display_figures is not None else True
     if not cfg.global_seed or cfg.global_seed == 'None':
         cfg.global_seed = 123
-
     if not cfg.num_threads_tflite:
         cfg.num_threads_tflite = 1
-        
+    if not cfg.gpu_memory_limit:
+        cfg.gpu_memory_limit = 4
+    if not cfg.logger or cfg.logger == 'None':
+        cfg.logger = "tensorboard"        
 
 
 def parse_random_periodic_resizing(cfg, output_stride):
@@ -615,35 +618,6 @@ def parse_random_periodic_resizing(cfg, output_stride):
                     f"{message}")
 
     return random_sizes.tolist()
-    
-
-def parse_compression_section(cfg: DictConfig, 
-                               legal: List) -> None:
-    '''
-    parses the dictionary containing entire configuration file
-    args:
-        cfg (DictConfig): 'compression' section of the configuration file
-        legal (List): UC specific usable attributes
-    '''
-    required = [x for x in legal if x not in ["factor", "strong_optimization"]]
-    check_config_attributes(cfg, specs={"legal": legal, "all": required}, section="compression")
-
-    # Set default values of missing optional arguments
-    cfg.factor = cfg.factor if cfg.factor else 0.5
-    cfg.strong_optimization = cfg.strong_optimization if cfg.strong_optimization else False
-
-    # Check the compression factor type
-    if not isinstance(cfg.factor, float):
-        raise ValueError(f"\nUnknown or unsupported factor value. Received `{cfg.factor}`\n"
-                         "Supported factor parameters: 'float'\n"
-                         "Please check the 'compression.factor' attribute in your configuration file.")
-
-    # Check optimization
-    if cfg.strong_optimization not in [True, False]:
-        raise ValueError(f"\nUnknown or unsupported strong_optimization value. Received `{cfg.strong_optimization}`\n"
-                         "Supported optimize parameters: 'True', or 'False'\n"
-                         "Please check the 'compression.strong_optimization' attribute in your configuration file.")
-
 
 def parse_training_section(cfg: DictConfig, 
                            legal: List = None) -> None:
@@ -680,14 +654,13 @@ def parse_model_section(cfg: DictConfig, mode: str, mode_groups, legal: list, re
     req = [] if required is None else list(required)
     if cfg.model_name:
         req.append("input_shape")
-    # Mutually exclusive model sources
+    # Mutually exclusive model sources but for model_search operation_mode
     model_sources = ["model_name", "model_path"]
     set_sources = [name for name in model_sources if getattr(cfg, name, None)]
     if len(set_sources) == 0:
         raise ValueError(
             "\nExpecting one of the following model source attributes to be set: "
             f"{', '.join(model_sources)}\nPlease check your configuration file." )
-
 
     check_config_attributes(cfg, specs={"legal": legal, "all": req}, section="model")
 
@@ -719,12 +692,23 @@ def parse_model_section(cfg: DictConfig, mode: str, mode_groups, legal: list, re
         else:
             cfg.framework = "tf"
                 
-    if cfg.framework == "tf":
+    if cfg.framework == "tf" and mode != "model_search":
         if len(set_sources) > 1:
             raise ValueError(
                 "\nThe following model source attributes are mutually exclusive and more than one is set: "
                 f"{', '.join(set_sources)}\nPlease check your configuration file.")
 
+    # Sets some default values for the model section if they are not provided
+    if not cfg.depth_mult:
+        cfg.depth_mult = 0.33
+    if not cfg.width_mult:
+        cfg.width_mult = 1.0
+    if not cfg.input_shape:
+        cfg.input_shape = [256, 256, 3]
+    if not cfg.model_type:
+        cfg.model_type = "st_yoloxn"
+
+        
         
 def parse_prediction_section(cfg: DictConfig) -> None:
     '''
@@ -733,13 +717,14 @@ def parse_prediction_section(cfg: DictConfig) -> None:
         cfg (DictConfig): 'prediction' section of the configuration file
     '''
     legal = ["seed","target", "reid_distance_metric",
-             "profile", "input_type", "output_type", "input_chpos", "output_chpos"]
+             "profile", "input_type", "output_type", "input_chpos", "output_chpos",
+             "batch_size"]
     required = []
     check_config_attributes(cfg, specs={"legal": legal, "all": required}, section="prediction")
 
     # Set default values of missing optional arguments
     if not cfg.profile:
-        cfg.profile = "profile_O3"
+        cfg.profile = "default"
     if not cfg.input_type:
         cfg.input_type = "uint8"
     if not cfg.output_type:
@@ -750,6 +735,10 @@ def parse_prediction_section(cfg: DictConfig) -> None:
         cfg.output_chpos = "chlast"
     if not cfg.target:
         cfg.target = "host"
+    # `-b 1` (single random sample) made the on-target Cross accuracy report's cos/rmse/mae
+    # structurally meaningless (a 1-item cosine is always +-1 for one target regression models). Default to a real batch instead.
+    if not cfg.batch_size:
+        cfg.batch_size = 10
 
 def parse_deployment_section(cfg: DictConfig,
                              legal: List = None,
@@ -806,7 +795,6 @@ def get_class_names_from_file(cfg: DictConfig) -> List[str]:
             class_names = [line.strip() for line in file]
     return class_names
 
-from omegaconf import DictConfig, OmegaConf
 
 def flatten_config(cfg, preserve_keys=("class_map",)):
     # Ensure cfg is a plain dict first
@@ -832,3 +820,132 @@ def flatten_config(cfg, preserve_keys=("class_map",)):
 
     _flatten(cfg)
     return flat_config
+
+
+weights_dict_types = {"Int16" : "w16",
+                      "UInt16": "w16",
+                      "Int8"  : "w8",
+                      "UInt8" : "w8",
+                      "Int4"  : "w4",
+                      "UInt4" : "w4"
+                     }
+activ_dict_types = {"Int16" : "a16",
+                    "UInt16": "a16",
+                    "Int8"  : "a8",
+                    "UInt8" : "a8",
+                    "Int4"  : "a4",
+                    "UInt4" : "a4"
+                   }
+
+def channel_order_detect(shape, allowed_channel_values=(1, 3, '1', '3')):
+    """
+    Detect whether a tensor shape is channels-first or channels-last.
+    Expects a shape of length 3 with no batch dimension.
+
+    Examples:
+        (3, 224, 224)       -> channels_first
+        (224, 224, 3)       -> channels_last
+    """
+    if shape[0] in allowed_channel_values and shape[-1] not in allowed_channel_values:
+        return "channels_first"
+
+    if shape[-1] in allowed_channel_values and shape[0] not in allowed_channel_values:
+        return "channels_last"
+
+
+def get_full_model_path(cfg: DictConfig,
+                        output_extension: str,
+                        action: str,
+                        hash: str="") -> Path:
+    '''
+    Generate a model path following information in the configuration
+    args:
+        cfg (DictConfig): dictionary containing the configuration file sections
+    '''
+    model_name = cfg.model.model_name if cfg.model.model_name else Path(cfg.model.model_path).stem
+    dataset_name = cfg.model.pretrained_dataset_name.lower() if cfg.model.pretrained_dataset_name else "fake"
+    # A model produced by training belongs to the dataset it was trained on, not the one it was initialized from.
+    if cfg.operation_mode in ["training", "chain_tb", "chain_tqe", "chain_tqeb", "chain_tbqeb"]:
+        train_dataset = getattr(cfg.dataset, "dataset_name", None) if cfg.dataset else None
+        if train_dataset:
+            subset = getattr(cfg.dataset, "dataset_subsetname", None)
+            dataset_name = f"{train_dataset}_{subset}".lower() if subset else str(train_dataset).lower()
+    input_shape = tuple(int(x) for x in cfg.model.input_shape if not isinstance(x, str))
+    input_channels_last_kept = cfg.model.input_channels_last if cfg.model.input_channels_last else False
+    original_channel_order = channel_order_detect(input_shape)
+
+    if cfg.operation_mode in ["quantization", "chain_tqeb", "chain_tbqeb", "chain_tqe", "chain_eqe", "chain_qb", "chain_eqeb", "chain_qd"] and \
+        output_extension not in ["keras"] and action == "quantization":
+        # handles chlast->chfirst in the naming if needed
+        swap = output_extension == "onnx" and original_channel_order == "channels_last" and not input_channels_last_kept
+        if cfg.quantization.quantizer.lower() == "onnx_quantizer" and swap and len(input_shape) >= 3:
+            swapped_input_shape = input_shape[:-3] + (input_shape[-1], input_shape[-3], input_shape[-2])
+            input_shape = swapped_input_shape
+        if len(input_shape) >= 4:
+            input_shape = input_shape[-3:]
+        # Extract model precision from quantization section
+        if cfg.quantization.operating_mode is None or cfg.quantization.operating_mode == "default":
+            # Default mode - single precision
+            if cfg.quantization.onnx_quant_parameters:
+                if cfg.quantization.onnx_quant_parameters.weightType:
+                    weight_type = weights_dict_types[cfg.quantization.onnx_quant_parameters.weightType]
+                else: weight_type = "w8"
+                if cfg.quantization.onnx_quant_parameters.activType:
+                    activation_type = activ_dict_types[cfg.quantization.onnx_quant_parameters.activType]
+                else: activation_type = "a8"
+            else:
+                weight_type = "w8"
+                activation_type = "a8"
+            precision_type = weight_type+activation_type
+        else:
+            # Full auto mode - mixed precision
+            precision_type = str(cfg.quantization.operating_mode).split("_")[-1]
+        quantization_type = cfg.quantization.quantization_type.lower()
+        if cfg.quantization.onnx_quant_parameters:
+            if cfg.quantization.onnx_quant_parameters.Qmn==True:
+                quantization_qmn = "_qmn"
+            else:
+                quantization_qmn = ""
+        else:
+          quantization_qmn = ""
+        if cfg.quantization.granularity == 'per_tensor':
+            quantization_granularity = "_pertensor"
+        else:
+            quantization_granularity = ""
+        model_precision = f"{precision_type}_{quantization_type}{quantization_qmn}{quantization_granularity}"
+    else:
+        # Float model only being saved
+        model_precision = "float32"
+    hash_info = "_"+hash if hash else ""
+
+    if action == "training":
+        full_models_dir = pathlib.Path(os.path.join(HydraConfig.get().runtime.output_dir, f"{cfg.general.saved_models_dir}/"))
+    elif action == "quantization":
+        full_models_dir = pathlib.Path(os.path.join(HydraConfig.get().runtime.output_dir, f"{cfg.quantization.export_dir}/"))
+    else:
+        print("Unsupported action")
+        full_models_dir = pathlib.Path(os.path.join(HydraConfig.get().runtime.output_dir, f"{cfg.quantization.export_dir}/"))
+
+    full_model_name = f"{model_name}_{dataset_name}_{'x'.join(map(str, input_shape))}_{model_precision}{hash_info}.{output_extension}"
+    full_models_dir.mkdir(exist_ok=True, parents=True)
+    full_model_path = os.path.join(full_models_dir, full_model_name)
+    print("full_model_name : ", full_model_name)
+    print("full_model_path : ", full_model_path)
+    return Path(full_model_path)
+
+
+def set_full_dataset_name(cfg: DictConfig):
+    '''
+    Sets the pretrained_dataset_name 
+    args:
+        cfg (DictConfig): dictionary containing the configuration file sections
+    '''
+    if not cfg.model.pretrained_dataset_name or cfg.model.pretrained_dataset_name is None:
+        if cfg.dataset and cfg.dataset.dataset_name and cfg.dataset.dataset_name is not None:
+            if cfg.dataset.dataset_subsetname and cfg.dataset.dataset_subsetname is not None:
+                cfg.model.pretrained_dataset_name = f"{cfg.dataset.dataset_name}_{cfg.dataset.dataset_subsetname}"
+            else:
+                cfg.model.pretrained_dataset_name = f"{cfg.dataset.dataset_name}"
+        else:
+            cfg.model.pretrained_dataset_name = None
+

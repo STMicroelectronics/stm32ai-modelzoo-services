@@ -10,7 +10,7 @@
 from tensorflow import keras
 from tensorflow.keras import layers
 
-def get_st_dense_model(input_shape=(4,512,1), num_classes=2):
+def get_st_dense_model(input_shape=(4,512,1), num_classes=2, **kwargs):
     """
     Build the dense Arc Fault Detection model.
 

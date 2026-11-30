@@ -8,10 +8,13 @@ general:
 operation_mode: prediction
 
 model:
-  model_path:  ../../stm32ai-modelzoo/neural_style_transfer/xinet_picasso_muse/Public_pretrainedmodel_public_dataset/coco_2017_80_classes_picasso/xinet_a75_picasso_muse_160/xinet_a75_picasso_muse_160_nomp.tflite
+  model_name: xinet_a75_noomp
+  input_shape: [160, 160, 3]
+  model_precision: w8a8_ptq # Only 'w8a8_ptq' is supported for this model (8-bit weights, 8-bit activations, post-training quantized)
 
 dataset:
   dataset_name: coco
+  dataset_subsetname: picasso_muse
   prediction_path: ./datasets/coco/images
 
 preprocessing:
@@ -53,8 +56,8 @@ deployment:
     label_file_path:
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

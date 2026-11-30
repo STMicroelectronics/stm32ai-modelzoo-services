@@ -19,8 +19,8 @@ def prepare_kwargs_for_model(cfg: DictConfig):
         'pretrained': getattr(cfg.model, 'pretrained', True),
         'num_classes': getattr(cfg.dataset, 'num_classes', 80),
         'model_type': getattr(cfg.model, 'model_type', None),
-        'width_mul': getattr(cfg.model, 'width_mul', None),
-        'depth_mul': getattr(cfg.model, 'depth_mul', None),
+        'width_mult': getattr(cfg.model, 'width_mult', None),
+        'depth_mult': getattr(cfg.model, 'depth_mult', None),
         'input_shape': getattr(cfg.model, 'input_shape', None),
         'num_anchors': getattr(cfg.postprocessing, 'num_anchors', None),
         'dropout': dropout,
@@ -37,8 +37,6 @@ def model_family(model_type: str) -> str:
         return "st_yoloxn"
     elif model_type in ("yolov4t", "yolov4"):
         return "yolov4"
-    elif model_type == "face_detect_front":
-        return "face_detect_front"
     elif model_type == "st_yolod":
         return "st_yolod"
     elif model_type == "ssd":
@@ -48,46 +46,3 @@ def model_family(model_type: str) -> str:
     else:
         raise ValueError(f"Internal error: unknown model type {model_type}")
 
-
-def load_model_for_training(cfg: DictConfig) -> tuple:
-    """"
-    Loads a model for training.
-    
-    The model to train can be:
-    - a model from the Model Zoo
-    - a user model (BYOM)
-    - a model previously trained during a training that was interrupted.
-    
-    When a training is run, the following files are saved in the saved_models
-    directory:
-        base_model.h5(.keras):
-            Model saved before the training started. Weights are random.
-        best_weights.h5(.keras):
-            Best weights obtained since the beginning of the training.
-        last_weights.h5(.keras):
-            Weights saved at the end of the last epoch.
-    
-    To resume a training, the last weights are loaded into the base model.
-    """
-     
-    model = None
-                        
-    # Resume a previously interrupted training
-    if cfg.model.resume_training:
-        resume_dir = os.path.join(cfg.model.resume_training, cfg.general.saved_models_dir)
-        print(f"[INFO] : Resuming training from directory {resume_dir}\n")
-        
-        message = "\nUnable to resume training."
-        if not os.path.isdir(resume_dir):
-            raise FileNotFoundError(f"\nCould not find resume directory {resume_dir}{message}")
-        model_path = os.path.join(resume_dir, "base_model.keras")
-        if not os.path.isfile(model_path):
-            raise FileNotFoundError(f"\nCould not find model file {model_path}{message}\n")
-        last_weights_path = os.path.join(resume_dir, "last_weights.weights.h5")
-        if not os.path.isfile(last_weights_path):
-            raise FileNotFoundError(f"\nCould not find model weights file {last_weights_path}{message}\n")
-        
-        model = tf.keras.models.load_model(model_path, compile=False)
-        model.load_weights(last_weights_path)
-
-    return model

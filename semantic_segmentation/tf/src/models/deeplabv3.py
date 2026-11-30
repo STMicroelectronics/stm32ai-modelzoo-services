@@ -26,7 +26,7 @@ def _dilated_conv2d(x, out_filters, dilation_rate):
     """
     Apply dilated Conv2D with BatchNormalization and ReLU activation.
     """
-    x = layers.Conv2D(out_filters, (3, 3), padding='same', dilation_rate=(dilation_rate, dilation_rate), kernel_initializer='he_normal', use_bias=False)(x)
+    x = layers.Conv2D(out_filters, (3, 3), padding='same', dilation_rate=(dilation_rate, dilation_rate), kernel_initializer='he_normal', use_bias=True)(x)
     x = layers.BatchNormalization()(x)
     x = layers.Activation('relu')(x)
     return x
@@ -35,10 +35,10 @@ def _dilated_depthwise_conv2d(x, out_filters, dilation_rate):
     """
     Apply dilated DepthwiseConv2D with BatchNormalization and ReLU activation, followed by a pointwise Conv2D.
     """
-    x = layers.DepthwiseConv2D((3, 3), padding='same', dilation_rate=(dilation_rate, dilation_rate), depthwise_initializer='he_normal', use_bias=False)(x)
+    x = layers.DepthwiseConv2D((3, 3), padding='same', dilation_rate=(dilation_rate, dilation_rate), depthwise_initializer='he_normal', use_bias=True)(x)
     x = layers.BatchNormalization()(x)
     x = layers.Activation('relu')(x)
-    x = layers.Conv2D(out_filters, (1, 1), padding='same', kernel_initializer='he_normal', use_bias=False)(x)
+    x = layers.Conv2D(out_filters, (1, 1), padding='same', kernel_initializer='he_normal', use_bias=True)(x)
     x = layers.BatchNormalization()(x)
     x = layers.Activation('relu')(x)
     return x
@@ -54,7 +54,7 @@ def _aspp(x, out_filters, aspp_size, version='v1'):
     dilation_rates = _calculate_dilation_rates(height)
 
     # Start with a 1x1 convolution
-    x1 = layers.Conv2D(out_filters, (1, 1), padding='same', kernel_initializer='he_normal', use_bias=False)(x)
+    x1 = layers.Conv2D(out_filters, (1, 1), padding='same', kernel_initializer='he_normal', use_bias=True)(x)
     x1 = layers.BatchNormalization()(x1)
     x1 = layers.Activation('relu')(x1)
 
@@ -72,28 +72,17 @@ def _aspp(x, out_filters, aspp_size, version='v1'):
     # Apply global average pooling and upsample to match the feature map size
     img_pool = layers.GlobalAveragePooling2D()(x)
     img_pool = layers.Reshape((1, 1, channels))(img_pool)
-    img_pool = layers.Conv2D(out_filters, (1, 1), padding='same', kernel_initializer='he_normal', use_bias=False)(img_pool)
+    img_pool = layers.Conv2D(out_filters, (1, 1), padding='same', kernel_initializer='he_normal', use_bias=True)(img_pool)
     img_pool = layers.BatchNormalization()(img_pool)
     img_pool = layers.Activation('relu')(img_pool)
-    # img_pool = layers.UpSampling2D(size=aspp_size, interpolation='bilinear')(img_pool)
+    img_pool = layers.UpSampling2D(size=aspp_size, interpolation='bilinear')(img_pool)
 
-    # Concatenate the atrous features
-    x = layers.Concatenate()([x1, x2, x3, x4])
+    # Concatenate all ASPP branches, including the image pooling branch.
+    x = layers.Concatenate()([x1, x2, x3, x4, img_pool])
 
-    # Apply another 1x1 convolution and batch normalization to refine the features
-    # To be independant of the input-resolution, we need to have 2 separate Conv2D
-    # If we add their results, it is mathematically equivalent to a single Conv2D
-    x          = layers.Conv2D(out_filters, (1, 1), padding='same', kernel_initializer='he_normal', use_bias=False)(x)
-    x_img_pool = layers.Conv2D(out_filters, (1, 1), padding='same', kernel_initializer='he_normal', use_bias=False)(img_pool)
-
-    # BatchNormalization is shared for thoses 2 Conv2D
-    shared_bn = layers.BatchNormalization()
-
-    x          = shared_bn(x)
-    x_img_pool = shared_bn(x_img_pool)
-
-    # Add the results before applying the non-linearity
-    x = layers.Add()([x,x_img_pool])
+    # Project concatenated ASPP features back to out_filters.
+    x = layers.Conv2D(out_filters, (1, 1), padding='same', kernel_initializer='he_normal', use_bias=True)(x)
+    x = layers.BatchNormalization()(x)
     x = layers.Activation('relu')(x)
 
     return x

@@ -8,3 +8,5 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 from .coco import *
+from .custom_dataset import *
+from .custom_coco import *

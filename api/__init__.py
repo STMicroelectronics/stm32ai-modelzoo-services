@@ -7,5 +7,5 @@
 #  * If no LICENSE file comes with this software, it is provided AS-IS.
 #  *--------------------------------------------------------------------------------------------*/
 from .api import  get_model, list_models, get_dataloaders, get_trainer, get_quantizer, \
-                  get_evaluator, get_predictor
+                  get_evaluator, get_predictor, get_compressor
                   

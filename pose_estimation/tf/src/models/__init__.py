@@ -8,4 +8,4 @@
 
 from .custom_model import get_custom_model
 from .st_movenet_lightning_heatmaps import get_st_movenet_lightning_heatmaps
-from .model_utils import prepare_kwargs_for_model
+from .model_utils import prepare_kwargs_for_model, transfer_compatible_weights

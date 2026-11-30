@@ -34,7 +34,7 @@ def get_cfg_defaults():
     _C.model.model_name = "yolod-tiny"
     _C.model.framework = "torch"
     _C.model.pretrained = True
-    _C.model.pretrained_dataset = 'coco'
+    _C.model.pretrained_dataset_name = 'coco'
     _C.model.input_shape = [3, 640, 640]
     _C.model.model_path = ''
     _C.model.depthwise = True

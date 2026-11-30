@@ -8,19 +8,27 @@
 import os
 import argparse
 from pathlib import Path
+from xml.parsers.expat import model
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 from copy import deepcopy
+
 import tf2onnx
+
 import tensorflow as tf
 import onnx
 import onnxruntime as onnx_rt
 import numpy as np
+
 from .tf2onnx_lib import patch_tf2onnx
+
 import torch
 from omegaconf import DictConfig
 from common.model_utils.tf_model_loader import load_model_from_path
 from common.onnx_utils.ssd_onnx_export import SSDExportWrapper
+from common.utils import get_full_model_path
+from common.onnx_utils.torch_segmentation_onnx_wrapper import TorchSegmentationExportWrapper
+
 
 def _quantized_per_tensor(model_path):
     """
@@ -116,9 +124,20 @@ def onnx_model_converter(input_model_path: str, target_opset: int = 17, output_d
     """
     # Function implementation follows...
     model_type = Path(input_model_path).suffix
+
     if model_type == '.onnx':
         print('Model is already in onnx format')
     elif model_type in ['.h5','.keras']:
+        # new Keras model export
+        # keras_model = tf.keras.models.load_model(input_model_path, compile = False)
+        # # Build the model
+        # input_shape = keras_model.input_shape[1:]
+        # keras_model(np.random.random((1, *input_shape)).astype("float32"))
+        # keras_model.export(output_dir, format="onnx")
+        # # Validate
+        # onnx_model = onnx.load(output_dir)
+        # onnx.checker.check_model(onnx_model)
+
         h5_model = tf.keras.models.load_model(input_model_path, compile = False)
         # Get the input tensor name
         input_names = [e.name for e in h5_model.inputs]
@@ -144,14 +163,14 @@ def onnx_model_converter(input_model_path: str, target_opset: int = 17, output_d
                                     inputs_as_nchw=inputs_as_nchw,
                                     outputs_as_nchw=output_names,
                                     output_path=output_dir)
-    elif model_type == '.tflite':
-        import tflite2onnx
-        if _quantized_per_tensor(input_model_path):
-#            onnx_file_name = ".".join(os.path.basename(input_model_path).split(".")[:-1])
-#            tflite2onnx.convert(input_model_path, f"{onnx_file_name}.onnx")
-            tflite2onnx.convert(input_model_path, output_dir)
-        else:
-            raise TypeError('Only tflite models quantized using per-tensor can be converted')
+#     elif model_type == '.tflite':
+#         import tflite2onnx
+#         if _quantized_per_tensor(input_model_path):
+# #            onnx_file_name = ".".join(os.path.basename(input_model_path).split(".")[:-1])
+# #            tflite2onnx.convert(input_model_path, f"{onnx_file_name}.onnx")
+#             tflite2onnx.convert(input_model_path, output_dir)
+#         else:
+#             raise TypeError('Only tflite models quantized using per-tensor can be converted')
     else:
         raise TypeError("Provide a valid type of model, only supported types are `.keras`, `.h5`, and `.tflite`")
 
@@ -182,6 +201,9 @@ def torch_model_export_static(cfg: DictConfig,
     
     if 'yolod' in cfg.model.model_name : 
         model.head.decode_in_inference = False
+    
+    if cfg.use_case == "semantic_segmentation" and ("bisenetv2" in cfg.model.model_name.lower() or "stdcv1" in cfg.model.model_name.lower()):
+        model = TorchSegmentationExportWrapper(model)
 
     model.eval()
 
@@ -190,7 +212,10 @@ def torch_model_export_static(cfg: DictConfig,
     dummy_input = torch.randn((1, *cfg.model.input_shape))
 
     # Define the path to save the ONNX model
-    onnx_model_path = Path(model_dir, cfg.model.model_name, cfg.model.model_name+".onnx")
+    onnx_model_path = get_full_model_path(cfg=cfg,
+                                          output_extension="onnx",
+                                          action="training")
+#    onnx_model_path = Path(model_dir, cfg.model.model_name, cfg.model.model_name+".onnx")
     onnx_model_path.parent.mkdir(exist_ok=True)
 
     # Export the PyTorch model to ONNX format

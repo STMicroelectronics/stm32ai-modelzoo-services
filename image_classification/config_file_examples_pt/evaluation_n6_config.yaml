@@ -1,14 +1,14 @@
-operation_mode: evaluation
-
 general:
   display_figures: False
-  
+
+operation_mode: evaluation
+
 model: 
   framework: 'torch'
   model_name: 'mobilenetv2_w035_pt' 
   pretrained: True
-  pretrained_dataset: "imagenet"
   input_shape: [3, 224, 224]
+  model_precision: w8a8_ptq
 
 dataset:
   dataset_name: "imagenet" # options "flowers102", "food101", "imagenet"
@@ -35,7 +35,7 @@ preprocessing:
     std: [0.229, 0.224, 0.225] # Divides each channel after mean subtraction
 
 evaluation:
-   profile: profile_O3
+   profile: default
    input_type: uint8     # int8 / uint8 / float32
    output_type: int8     # int8 / uint8 / float32
    input_chpos: chlast   # chlast / chfirst
@@ -44,11 +44,11 @@ evaluation:
 
 tools:
    stedgeai:
-      path_to_stedgeai: C:/ST/STEdgeAI/4.0/Utilities/windows/stedgeai.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
       
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

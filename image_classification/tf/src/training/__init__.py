@@ -7,3 +7,4 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 from .ic_trainer import ICTrainer
+from .autodnn_trainer import AutoDNNICTrainer

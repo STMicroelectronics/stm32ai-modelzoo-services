@@ -13,7 +13,8 @@ Below are all the default connections for FaceMesh and pose/hand skeleton drawin
 You typically do not need to modify these.
 
 If you want to customize / add your own skeleton (e.g. add/remove segments or change colors),
-scroll to the bottom of this file and edit/extend the dictionaries :
+you can either set `skeleton_connections` in the 'dataset' section of your YAML file (it takes
+precedence over this file), or scroll to the bottom of this file and edit/extend the dictionaries :
  - `stm32_to_opencv_colors_dict` to define the BGR values of colors used in `skeleton_connections_dict`
  - `skeleton_connections_dict` is organized in three levels:
       1. First level: dict of classes -> "head", "hand", "person", ...
@@ -510,7 +511,10 @@ stm32_to_opencv_colors_dict = {'UTIL_LCD_COLOR_ST_BLUE':(60,136,182),
                                'UTIL_LCD_COLOR_BLUE':(0,0,255),
                                'UTIL_LCD_COLOR_ORANGE':(255,128,0),
                                'UTIL_LCD_COLOR_GREEN':(0,255,0),
-                               'UTIL_LCD_COLOR_MAGENTA':(255,0,255)}
+                               'UTIL_LCD_COLOR_MAGENTA':(255,0,255),
+                               'UTIL_LCD_COLOR_RED':(255,0,0),
+                               'UTIL_LCD_COLOR_YELLOW':(255,255,0),
+                               'UTIL_LCD_COLOR_CYAN':(0,255,255)}
 
 
 skeleton_connections_dict = {'head':   {468:FACEMESH_TESSELATION+FACEMESH_LIPS\

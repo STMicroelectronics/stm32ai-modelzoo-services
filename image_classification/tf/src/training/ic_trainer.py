@@ -29,11 +29,12 @@ logging.getLogger('tensorflow').setLevel(logging.ERROR)
 # Import utility functions and modules
 from common.utils import (
     log_to_file, log_last_epoch_history, LRTensorBoard, check_training_determinism,
-    model_summary, collect_callback_args, vis_training_curves
+    model_summary, collect_callback_args, vis_training_curves, get_full_model_path
 )
 from common.training import ( get_optimizer, lr_schedulers)
 from image_classification.tf.src.utils import get_loss, change_model_number_of_classes, change_model_input_shape
 from image_classification.tf.src.data_augmentation import DataAugmentationLayer
+
 
 
 # Define a custom callback for multi-resolution training
@@ -157,6 +158,12 @@ def _get_callbacks(callbacks_dict: DictConfig, output_dir: str = None, logs_dir:
                 text = f"lr_schedulers.{name}"
             elif name == 'MultiResCallback':
                 text = f"{name}"
+            elif name == "KlademaInfo":
+                from common.training.autodnn_callbacks import KlademaInfo
+                text = "KlademaInfo"
+            elif name in ["KlademaTrainingLRScheduler"]:
+                from common.training.autodnn_callbacks import KlademaTrainingLRScheduler
+                text = "KlademaTrainingLRScheduler"
             else:
                 text = f"tf.keras.callbacks.{name}"
 
@@ -230,19 +237,20 @@ class ICTrainer:
         Prepares the model, datasets, and callbacks for training.
         """
         # Print dataset statistics
-        print("Dataset stats:")
-        train_size = sum([x.shape[0] for x, _ in self.train_ds])
-        valid_size = sum([x.shape[0] for x, _ in self.valid_ds])
-        if self.test_ds:
-            test_size = sum([x.shape[0] for x, _ in self.test_ds])
+        if getattr(self.cfg.dataset, 'verbose', True):
+            print("Dataset stats:")
+            train_size = sum([x.shape[0] for x, _ in self.train_ds])
+            valid_size = sum([x.shape[0] for x, _ in self.valid_ds])
+            if self.test_ds:
+                test_size = sum([x.shape[0] for x, _ in self.test_ds])
 
-        print("  classes:", self.num_classes)
-        print("  training set size:", train_size)
-        print("  validation set size:", valid_size)
-        if self.test_ds:
-            print("  test set size:", test_size)
-        else:
-            print("  no test set")
+            print("  classes:", self.num_classes)
+            print("  training set size:", train_size)
+            print("  validation set size:", valid_size)
+            if self.test_ds:
+                print("  test set size:", test_size)
+            else:
+                print("  no test set")
 
         # Log dataset information
         if self.cfg.dataset.dataset_name:
@@ -276,7 +284,7 @@ class ICTrainer:
                 batches_per_epoch=len(self.train_ds)
             )
             self.augmented_model.compile(
-                loss=get_loss(num_classes=self.num_classes),
+                loss=get_loss(num_classes=self.num_classes, model=self.augmented_model),
                 metrics=['accuracy'],
                 optimizer=get_optimizer(cfg=self.cfg.training.optimizer)
             )
@@ -319,11 +327,16 @@ class ICTrainer:
         print("Starting training...")
         start_time = timer()
         steps_per_epoch = self.cfg.training.dryrun if self.cfg.training.dryrun else None
+        initial_epoch = getattr(self.cfg.training, "start_epoch", None) or 0
+        # Also limit validation steps in dry run to avoid full validation set evaluation
+        validation_steps = steps_per_epoch if self.valid_ds is not None else None
         self.history = self.augmented_model.fit(
             self.train_ds,
             validation_data=self.valid_ds,
             epochs=self.cfg.training.epochs,
+            initial_epoch=initial_epoch,
             steps_per_epoch=steps_per_epoch,
+            validation_steps=validation_steps,
             callbacks=self.callbacks
         )
         last_epoch = log_last_epoch_history(self.cfg, self.output_dir)
@@ -351,10 +364,15 @@ class ICTrainer:
         output_model_input_shape = tuple(self.model.inputs[0].shape)
         best_model = checkpoint_model.layers[-1]
         best_model, _ = change_model_input_shape(best_model, output_model_input_shape)
-        best_model.compile(loss=get_loss(self.num_classes), metrics=['accuracy'])
+        best_model.compile(loss=get_loss(self.num_classes, best_model), metrics=['accuracy'])
         best_model_path = os.path.join(self.output_dir, f"{self.saved_models_dir}/best_model.keras")
+        full_model_path = get_full_model_path(cfg=self.cfg,
+                                              output_extension="keras",
+                                              action="training")
         best_model.save(best_model_path)
         setattr(best_model, 'model_path', best_model_path)
+        best_model.save(full_model_path)
+        setattr(best_model, 'model_path', full_model_path)
         print('[INFO] : Training complete.')
         return best_model
 

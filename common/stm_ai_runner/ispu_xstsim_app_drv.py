@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2022 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -8,15 +8,15 @@
 """
 ISPU simulator xstsim driver (legacy)
 """
+
 import os
+import re
 from shutil import which
 import subprocess
 import sys
 
-from .ai_runner import AiRunnerError, AiRunner
+from .ai_runner import AiRunner, AiRunnerError
 from .app_drv import AppDriver
-from functools import reduce
-import re
 
 
 class IspuXstsimAppDriver(AppDriver):
@@ -72,7 +72,7 @@ class IspuXstsimAppDriver(AppDriver):
             The application
         kwargs
             The other arguments
-        """
+        """  # noqa: DAR101,DAR102,DAR201,DAR401
         """
         --gprof: hidden dev option for performance profiling purposes
         """
@@ -94,13 +94,13 @@ class IspuXstsimAppDriver(AppDriver):
     def gprof_dump(self):
         """
         Utility to dump gprof statistics during model validation with stredl simulator
-        """
+        """  # noqa: DAR101,DAR201,DAR401
         if self.compiler == 'reisc-gcc':
             gprof_cmd = 'reisc-gprof'
         elif self.compiler == 'stred-gcc':
             gprof_cmd = 'stred-gprof'
         else:
-            raise AiRunnerError('Unknown compiler ' + self.compiler)
+            raise AiRunnerError('Unknown compiler {}'.format(str(self.compiler)))
 
         gprof_exe = which(gprof_cmd)
         if not os.path.exists(gprof_exe):
@@ -117,32 +117,34 @@ class IspuXstsimAppDriver(AppDriver):
     def get_optional_time_tags(self):
         """
         Get optional time tags list
-        """
-        l = []
+        """  # noqa: DAR101,DAR201,DAR401
+        tags = []
         if self.time_tag is not None:
-            if self.time_tag_number <= 0:
-                l.append(self.time_tag + '_start')
-                l.append(self.time_tag + '_stop')
+            if self.time_tag_number <= 0:  # type: ignore[operator]
+                tags.append(self.time_tag + '_start')
+                tags.append(self.time_tag + '_stop')
             else:
                 for i in range(self.time_tag_number):
-                    l.append(self.time_tag + '_{0}_start'.format(i))
-                    l.append(self.time_tag + '_{0}_stop'.format(i))
-        return l
+                    tags.append(self.time_tag + '_{0}_start'.format(i))
+                    tags.append(self.time_tag + '_{0}_stop'.format(i))
+        return tags
 
     def get_time_tags(self):
         """
         Get time tags list
-        """
+        """  # noqa: DAR101,DAR201,DAR401
         # These tags delimit the whole inference
         return ['th_signal_start', 'th_signal_stop'] + self.get_optional_time_tags()
 
     def write_sim_config(self, profiling_file_name, sample):
-        """
-        Write xtsim configurations
+        """Write xstsim configuration file.
 
         Parameters
         ----------
-        profiling_file_name: name of the configuration file
+        profiling_file_name : str
+            Name of the configuration file.
+        sample : int
+            Sample index passed to the target.
         """
         time_tags = self.get_time_tags()
         assert 'th_signal_start' in time_tags and 'th_signal_stop' in time_tags
@@ -171,22 +173,36 @@ class IspuXstsimAppDriver(AppDriver):
             fp.write(conf)
 
     def get_exec_time(self, start, stop):
+        """Return execution time (ms) from cycle counters."""  # noqa: DAR101,DAR201,DAR401
         return (stop - start) / self.clock
 
     def get_region_exec_times(self, trace_file):
-        """
-        Compute exec times for all the tagged critical regions assuming time tags start/stop convention
+        """Compute exec times for tagged regions.
 
         Parameters
         ----------
-        trace output file
+        trace_file : iterable
+            Trace file handle (iterable of lines).
 
         Returns
         -------
-        return dict[k] = v where (k, v) (time_tag, [times]). [times] is used as a stack
+        dict
+            Mapping $region -> [times]$ stack (times in ms).
         """
 
         def _assert_proper_tags(cond):
+            """Assert time tags are in start/stop order.
+
+            Parameters
+            ----------
+            cond : bool
+                Condition that must hold.
+
+            Raises
+            ------
+            AssertionError
+                If `cond` is False.
+            """
             if not cond:
                 raise AssertionError('Time tags  start/stop should be placed in order')
 
@@ -196,7 +212,7 @@ class IspuXstsimAppDriver(AppDriver):
             if line == 'Legend:\n':
                 break
         for line in trace_file:
-            if re.match('[ \t]*\[[0-9]+\]', line):
+            if re.match(r'[ \t]*\[[0-9]+\]', line):
                 flag = line.split()[12].split('_')[-1]
                 if flag == 'start':
                     region = line.split()[12][:-6]
@@ -270,6 +286,7 @@ class IspuXstsimAppDriver(AppDriver):
                 time_dict = self.get_region_exec_times(fp)
 
             regions = []
+            elapsed_time = None
             for k, v in time_dict.items():
                 if k == 'th_signal':
                     elapsed_time = v[0]

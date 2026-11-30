@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2024 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -72,13 +72,24 @@ class AiRunnerInterpreterBase(ABC):
 
     @property
     def is_valid(self) -> bool:
-        """Indicate if the interpreter is ready/valid"""
-        # noqa: DAR101,DAR201,DAR401
+        """Indicate if the interpreter is ready/valid.
+
+        Returns
+        -------
+        bool
+            True when the internal interpreter has been created.
+        """
         return self._interpreter is not None
 
     @property
     def name(self) -> str:
-        """Name of the model"""
+        """Name of the model.
+
+        Returns
+        -------
+        str
+            Model name.
+        """
         return self._name
 
     @abstractmethod
@@ -146,11 +157,13 @@ class AiRunnerInterpreterTFlite(AiRunnerInterpreterBase):
                            self._model, self._mode)
 
         try:
-            import warnings  # import_outside_toplevel: ignore
+            # pylint: disable=import-outside-toplevel
+            import warnings
             warnings.filterwarnings("ignore")
             os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
             logging.getLogger("tensorflow").setLevel(logging.ERROR)
             import tensorflow as tf
+            # pylint: enable=import-outside-toplevel
         except (ImportError, ModuleNotFoundError) as exc_:
             msg_ = "tensorflow module is not installed, please install it"
             self._logger.warning(msg_)

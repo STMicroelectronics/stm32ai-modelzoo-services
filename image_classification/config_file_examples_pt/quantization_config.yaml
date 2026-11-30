@@ -1,21 +1,14 @@
-operation_mode: quantization
-
 general:
   display_figures: False
-  
+
+operation_mode: quantization
+
 model: 
   framework: 'torch'
   model_name: 'mobilenetv2_w035_pt' 
   pretrained: True
-  pretrained_dataset: "imagenet"
   input_shape: [3, 224, 224]
-
-quantization:
-   quantizer: Onnx_quantizer
-   quantization_type: PTQ
-   quantization_input_type: uint8
-   quantization_output_type: float
-   export_dir: quantized_models
+  model_precision: float32
 
 dataset:
   dataset_name: "imagenet" # options "flowers102", "food101", "imagenet"
@@ -29,7 +22,12 @@ dataset:
   quantization_path: "/local/datasets/ic_imagenet_2012/val/"
   workers: 4 
   no_prefetcher: true
-  
+
+quantization:
+   quantizer: Onnx_quantizer
+   quantization_type: PTQ
+   export_dir: quantized_models
+
 preprocessing: 
   rescaling: # Not used for Torch Image Classification
     scale: None # Not used for Torch Image Classification
@@ -43,8 +41,8 @@ preprocessing:
     std: [0.229, 0.224, 0.225] # Divides each channel after mean subtraction
 
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

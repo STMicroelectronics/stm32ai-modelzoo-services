@@ -1,15 +1,18 @@
 operation_mode: chain_eqe
 
 model:
-   model_type: st_yoloxn
-   model_path: ../../stm32ai-modelzoo/object_detection/st_yoloxn/ST_pretrainedmodel_public_dataset/coco_2017_person/st_yoloxn_d033_w025_192/st_yoloxn_d033_w025_192.keras
+  model_type: st_yoloxn
+  model_name: st_yoloxn_d033_w025
+  input_shape: (192,192,3)
+  model_precision: float32
 
 dataset:
   dataset_name: coco
-  format: tfs
+  dataset_subsetname: person
+  format: darknet_yolo
   class_names: [person]
-  test_images_path: /local/data/mini_od_person/tfs/test/images
-  test_annotations_path: /local/data/mini_od_person/tfs/test/annotations
+  test_images_path: /local/data/mini_od_person/test/images
+  test_annotations_path: /local/data/mini_od_person/test/annotations
   quantization_path: ./datasets/coco_2017_person/train
   quantization_split: 0.01
 
@@ -31,16 +34,14 @@ postprocessing:
 
 quantization:
   quantizer: onnx_quantizer
-  target_opset: 17
+  target_opset: 21 #17
   granularity: per_channel #per_channel
   quantization_type: PTQ
-  quantization_input_type: float 
-  quantization_output_type: float
   export_dir: quantized_models
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

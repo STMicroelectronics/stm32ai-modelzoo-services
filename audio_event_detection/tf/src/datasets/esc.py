@@ -132,13 +132,13 @@ class ESC10TFDataset(BaseAEDTFDataset):
         -------
         dict
             Dictionary containing the following keys:
-            - `train_ds`: tf.data.Dataset or None
-            - `val_ds`: tf.data.Dataset or None
-            - `quantization_ds`: tf.data.Dataset or None
-            - `test_ds`: tf.data.Dataset or None
+            - `train`: tf.data.Dataset or None
+            - `valid`: tf.data.Dataset or None
+            - `quantization`: tf.data.Dataset or None
+            - `test`: tf.data.Dataset or None
             - `val_clip_labels`: np.ndarray or None
             - `test_clip_labels`: np.ndarray or None
-            - `pred_ds`: tf.data.Dataset, or tuple of arrays (X, clip_labels) when `return_arrays=True`, or None
+            - `predict`: tf.data.Dataset, or tuple of arrays (X, clip_labels) when `return_arrays=True`, or None
             - `pred_clip_labels`: np.ndarray or None
             - `pred_filenames`: list of Path objects or None
 
@@ -227,7 +227,7 @@ class ESC10TFDataset(BaseAEDTFDataset):
             quantization_ds = None
          
         if quantization_ds:
-            quantization_ds = quantization_ds.take(int(len(quantization_ds) * float(self.quantization_split)))
+            quantization_ds = quantization_ds.take(max(1, int(len(quantization_ds) * float(self.quantization_split))))
         
         if self.test_csv_path:
             test_df = pd.read_csv(self.test_csv_path)
@@ -263,13 +263,13 @@ class ESC10TFDataset(BaseAEDTFDataset):
             pred_clip_labels = None
             pred_filenames = None
 
-        out_dict = {"train_ds":train_ds,
-                    "val_ds":val_ds,
-                    "quantization_ds":quantization_ds,
-                    "test_ds":test_ds,
+        out_dict = {"train":train_ds,
+                    "valid":val_ds,
+                    "quantization":quantization_ds,
+                    "test":test_ds,
                     "val_clip_labels":val_clip_labels,
                     "test_clip_labels":test_clip_labels,
-                    "pred_ds":pred_ds,
+                    "predict":pred_ds,
                     "pred_clip_labels":pred_clip_labels,
                     "pred_filenames":pred_filenames}
         

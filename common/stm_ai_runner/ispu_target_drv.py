@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2022 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -8,18 +8,16 @@
 """
 Driver to run validation on ISPU target hardware
 """
+import json
+import math
+import struct
+
+import numpy as np
 import serial
 import serial.tools.list_ports
-import numpy as np
-import numpy.ma as ma
-import math
-import ctypes
-import struct
-import json
 
 from .ai_runner import AiRunner, AiRunnerDriver, STAI_INFO_DICT_VERSION
-from .ai_runner import HwIOError, InvalidMsgError, NotInitializedMsgError, AiRunnerError
-from .ai_runner import InvalidParamError, InvalidModelError
+from .ai_runner import HwIOError, AiRunnerError
 from .stm_ai_utils import AiBufferFormat, IOTensor, stm_ai_node_type_to_str
 
 ispu_timeout_error = 0x00000001
@@ -49,12 +47,12 @@ class IspuTargetDriver(AiRunnerDriver):
         block = 0
         while block < num_blocks:
             block_start = block * block_s
-            if (block == num_blocks - 1):
+            if block == num_blocks - 1:
                 block_stop = len(data_a)
             else:
                 block_stop = (block + 1) * block_s
             self.ser.write(data_a[block_start:block_stop:1])
-            out = self.ser.readline().decode('utf-8')
+            self.ser.readline().decode('utf-8')
             block = block + 1
 
     def _load_ucf(self, ucf):
@@ -92,7 +90,7 @@ class IspuTargetDriver(AiRunnerDriver):
                     supported_reg_config = True
 
             if not supported_reg_config:
-                raise AiRunnerError(f"File " + ucf + " is not a supported JSON format.")
+                raise AiRunnerError("File " + ucf + " is not a supported JSON format.")
 
             for i in range(0, len(json_data['sensors'])):
                 for j in range(0, len(json_data['sensors'][i]['configuration'])):
@@ -112,7 +110,7 @@ class IspuTargetDriver(AiRunnerDriver):
 
         cmd = '*ucf' + str(len(ucf_bytes)) + '\n'
         self.ser.write(bytearray(cmd, encoding='utf-8'))
-        out = self.ser.readline().decode('utf-8')
+        self.ser.readline().decode('utf-8')
 
         self._send_bytes(ucf_bytes, self.block_size)
 
@@ -135,8 +133,27 @@ class IspuTargetDriver(AiRunnerDriver):
             raise AiRunnerError(msg)
 
     def connect(self, desc=None, **kwargs):
-        """Connect to the stm.ai run-time"""
-        # noqa: DAR101,DAR201,DAR401
+        """Connect to the ISPU validation firmware.
+
+        Parameters
+        ----------
+        desc
+            Connection string formatted as: "<port>:<baudrate>:<device>:<ucf_path>".
+        **kwargs
+            Unused keyword arguments.
+
+        Returns
+        -------
+        bool
+            True when connected to a compatible firmware instance.
+
+        Raises
+        ------
+        AiRunnerError
+            If the UCF loading fails.
+        HwIOError
+            If no compatible serial device is found or connection is refused.
+        """
 
         port, rate, device, ucf = desc.split(":", maxsplit=3)
 
@@ -187,8 +204,8 @@ class IspuTargetDriver(AiRunnerDriver):
                         bytesize=serial.EIGHTBITS
                     )
 
-                    version  = out.split()[3]
-                    ver_split = version.split('.')
+                    fw_version = out.split()[3]
+                    ver_split = fw_version.split('.')
 
                     if ver_split[0] != '1' or ver_split[1] != '2':
                         bad_fw_version = 1
@@ -213,18 +230,24 @@ class IspuTargetDriver(AiRunnerDriver):
                     return True
             except AiRunnerError:
                 raise
-            except serial.SerialException as e:
-                if isinstance(e, serial.SerialException) and e.errno == 13:
+            except serial.SerialException as exc_:
+                if isinstance(exc_, serial.SerialException) and exc_.errno == 13:
                     raise HwIOError('Could not connect to serial devices due to missing permissions.')
                 else:
                     pass
-            except Exception:
+            except Exception:  # pylint: disable=broad-except
                 pass
 
         if no_device:
-            raise HwIOError('Detected ISPU validation firmware, but the firmware could not find the requested device.')
+            raise HwIOError(
+                'Detected ISPU validation firmware, but the firmware could not find the requested device.'
+            )
         if bad_fw_version:
-            raise HwIOError('Detected ISPU validation firmware version ' + version + '. Please flash a firmware with version 1.2.x.')
+            raise HwIOError(
+                'Detected ISPU validation firmware version '
+                + fw_version
+                + '. Please flash a firmware with version 1.2.x.'
+            )
         if port_specified:
             raise HwIOError('No serial device with ISPU validation firmware found on port ' + port + '.')
         else:
@@ -234,13 +257,17 @@ class IspuTargetDriver(AiRunnerDriver):
 
     @property
     def is_connected(self):
-        """Indicate if the diver is connected"""
-        # noqa: DAR101,DAR201,DAR401
+        """Indicate if the driver is connected.
+
+        Returns
+        -------
+        bool
+            True if the serial link is open.
+        """
         return self.ser is not None
 
-    def disconnect(self):
+    def disconnect(self):  # noqa: DAR101, DAR201, DAR401
         """Disconnect to the stm.ai run-time"""
-        # noqa: DAR101,DAR201,DAR401
 
         self.ser.close()
         self.ser = None
@@ -249,18 +276,33 @@ class IspuTargetDriver(AiRunnerDriver):
         self.info = None
 
     def discover(self, flush=False):
-        """Return list of available networks"""
-        # noqa: DAR101,DAR201,DAR401
+        """Return list of available networks.
+
+        Parameters
+        ----------
+        flush
+            Unused compatibility argument.
+
+        Returns
+        -------
+        list
+            List of available network names.
+        """
 
         if self.is_connected:
             self.ser.write(b'*name\n')
             out = self.ser.readline().decode('utf-8')
-            return [ out.strip() ]
+            return [out.strip()]
         return []
 
     def get_clock(self):
-        """get ISPU clock frequency"""
-        # noqa: DAR101,DAR201,DAR401
+        """Get ISPU clock frequency.
+
+        Returns
+        -------
+        int
+            Clock frequency in Hz.
+        """
 
         if self.is_connected:
             self.ser.write(b'*clock\n')
@@ -269,8 +311,13 @@ class IspuTargetDriver(AiRunnerDriver):
         return 0
 
     def get_macc(self):
-        """get number of maccs"""
-        # noqa: DAR101,DAR201,DAR401
+        """Get number of MACCs.
+
+        Returns
+        -------
+        int
+            Number of MACCs.
+        """
 
         if self.is_connected:
             self.ser.write(b'*macc\n')
@@ -279,8 +326,13 @@ class IspuTargetDriver(AiRunnerDriver):
         return 0
 
     def get_activations(self):
-        """get activation sizes"""
-        # noqa: DAR101,DAR201,DAR401
+        """Get activation sizes.
+
+        Returns
+        -------
+        list
+            List of activation sizes.
+        """
 
         activations = []
 
@@ -290,15 +342,20 @@ class IspuTargetDriver(AiRunnerDriver):
             out = self.ser.readline().decode('utf-8')
             num = int(out.strip())
 
-            for i in range(num):
+            for _ in range(num):
                 out = self.ser.readline().decode('utf-8')
                 activations.append(int(out.strip()))
 
         return activations
 
     def get_weights(self):
-        """get weight sizes"""
-        # noqa: DAR101,DAR201,DAR401
+        """Get weight sizes.
+
+        Returns
+        -------
+        list
+            List of weight sizes.
+        """
 
         weights = []
 
@@ -308,15 +365,20 @@ class IspuTargetDriver(AiRunnerDriver):
             out = self.ser.readline().decode('utf-8')
             num = int(out.strip())
 
-            for i in range(num):
+            for _ in range(num):
                 out = self.ser.readline().decode('utf-8')
                 weights.append(int(out.strip()))
 
         return weights
 
     def get_runtime_info(self):
-        """get runtime info"""
-        # noqa: DAR101,DAR201,DAR401
+        """Get runtime information.
+
+        Returns
+        -------
+        dict
+            Runtime information dictionary.
+        """
 
         runtime = dict()
         runtime['name'] = "ST.AI"
@@ -325,13 +387,13 @@ class IspuTargetDriver(AiRunnerDriver):
             self.ser.write(b'*get_versions\n')
 
             version = []
-            for i in range(3):
+            for _ in range(3):
                 out = self.ser.readline().decode('utf-8')
                 version.append(int(out.strip()))
             runtime['version'] = tuple(version)
 
             version = []
-            for i in range(3):
+            for _ in range(3):
                 out = self.ser.readline().decode('utf-8')
                 version.append(int(out.strip()))
             runtime['tools_version'] = tuple(version)
@@ -339,8 +401,18 @@ class IspuTargetDriver(AiRunnerDriver):
         return runtime
 
     def get_tensor_info(self, fallback_prefix='tensor_'):
-        """get tensors info"""
-        # noqa: DAR101,DAR201,DAR401
+        """Get tensor information.
+
+        Parameters
+        ----------
+        fallback_prefix
+            Prefix used when the target does not provide tensor names.
+
+        Returns
+        -------
+        list
+            List of `IOTensor` objects.
+        """
 
         if self.is_connected:
             out = self.ser.readline().decode('utf-8')
@@ -354,7 +426,7 @@ class IspuTargetDriver(AiRunnerDriver):
                 out = self.ser.readline().decode('utf-8')
                 n_shape = int(out.strip())
                 shape_list = []
-                for j in range(n_shape):
+                for _ in range(n_shape):
                     out = self.ser.readline().decode('utf-8')
                     shape_list.append(int(out.strip()))
                 shape = tuple(shape_list)
@@ -362,14 +434,14 @@ class IspuTargetDriver(AiRunnerDriver):
                 out = self.ser.readline().decode('utf-8')
                 n_scale = int(out.strip())
                 scale = 1.0
-                for j in range(n_scale):
+                for _ in range(n_scale):
                     out = self.ser.read(4)
                     scale = struct.unpack('f', bytearray(out))[0]
 
                 out = self.ser.readline().decode('utf-8')
                 n_zeropoint = int(out.strip())
                 zeropoint = 0
-                for j in range(n_zeropoint):
+                for _ in range(n_zeropoint):
                     out = self.ser.readline().decode('utf-8')
                     zeropoint = int(out.strip())
 
@@ -395,8 +467,18 @@ class IspuTargetDriver(AiRunnerDriver):
         return []
 
     def get_io_info(self, req):
-        """get input or output tensors info"""
-        # noqa: DAR101,DAR201,DAR401
+        """Get input or output tensor information.
+
+        Parameters
+        ----------
+        req
+            0 for inputs, 1 for outputs.
+
+        Returns
+        -------
+        list
+            List of IO tensor dictionaries.
+        """
 
         all_info = []
 
@@ -408,17 +490,27 @@ class IspuTargetDriver(AiRunnerDriver):
             fallback_prefix = 'output_'
 
         tensors = self.get_tensor_info(fallback_prefix)
-        for i in range(len(tensors)):
+        for tensor in tensors:
             info = dict()
-            info['io_tensor'] = tensors[i]
-            info['name'] = tensors[i].name
+            info['io_tensor'] = tensor
+            info['name'] = tensor.name
             all_info.append(info)
 
         return all_info
 
     def get_info(self, c_name=None):
-        """Get c-network details (including runtime)"""
-        # noqa: DAR101,DAR201,DAR401
+        """Get c-network details (including runtime).
+
+        Parameters
+        ----------
+        c_name
+            Unused compatibility argument.
+
+        Returns
+        -------
+        dict
+            Network information dictionary.
+        """
 
         if self.info is None:
             info = dict()
@@ -443,8 +535,13 @@ class IspuTargetDriver(AiRunnerDriver):
         return self.info
 
     def get_nodes_info(self):
-        """get nodes info"""
-        # noqa: DAR101,DAR201,DAR401
+        """Get nodes information.
+
+        Returns
+        -------
+        list
+            List of nodes information dictionaries.
+        """
 
         c_nodes = []
 
@@ -458,7 +555,7 @@ class IspuTargetDriver(AiRunnerDriver):
                 node = dict()
 
                 node['name'] = f'ai_node_{i}'
-                node['c_durations'] = [ ]
+                node['c_durations'] = []
                 node['io_tensors'] = []
                 node['data'] = []
 
@@ -475,28 +572,45 @@ class IspuTargetDriver(AiRunnerDriver):
                 node['scale'] = []
                 node['zero_point'] = []
 
-                for i in range(2): # get both input and output tensors
+                for _ in range(2):  # get both input and output tensors
                     tensors = self.get_tensor_info()
                     for tensor in tensors:
-                        node['io_tensors'].append(tensor)
-                        node['shape'].append(tensor.shape)
-                        node['type'].append(tensor.dtype)
+                        node['io_tensors'].append(tensor)  # type: ignore[attr-defined]
+                        node['shape'].append(tensor.shape)  # type: ignore[attr-defined]
+                        node['type'].append(tensor.dtype)  # type: ignore[attr-defined]
                         scale = 1
                         if 'scale' in tensor.quant_params:
                             scale = tensor.quant_params['scale']
-                        node['scale'].append(scale)
+                        node['scale'].append(scale)  # type: ignore[attr-defined]
                         zero_point = 0
                         if 'zero_point' in tensor.quant_params:
                             zero_point = tensor.quant_params['zero_point']
-                        node['zero_point'].append(zero_point)
+                        node['zero_point'].append(zero_point)  # type: ignore[attr-defined]
 
                 c_nodes.append(node)
 
         return c_nodes
 
     def invoke_sample(self, s_inputs, **kwargs):
-        """Invoke the c-network with a given input (sample mode)"""
-        # noqa: DAR101,DAR201,DAR401
+        """Invoke the c-network with a given input (sample mode).
+
+        Parameters
+        ----------
+        s_inputs
+            Input tensors.
+        **kwargs
+            Extra invocation arguments (e.g. mode, profiler).
+
+        Returns
+        -------
+        tuple
+            Tuple with output tensors and execution time.
+
+        Raises
+        ------
+        AiRunnerError
+            If the target reports an execution error.
+        """
 
         mode = kwargs.pop('mode', AiRunner.Mode.IO_ONLY)
         profiler = kwargs.pop('profiler')
@@ -513,7 +627,7 @@ class IspuTargetDriver(AiRunnerDriver):
 
             cmd = '*in' + str(in_i) + ' ' + str(len(in_bytes)) + '\n'
             self.ser.write(bytearray(cmd, encoding='utf-8'))
-            out = self.ser.readline()
+            self.ser.readline()
 
             self._send_bytes(in_bytes, self.block_size)
 
@@ -595,4 +709,3 @@ class IspuTargetDriver(AiRunnerDriver):
             Human readable description
         """
         return 'ISPU on target run of ' + self.ucf
-

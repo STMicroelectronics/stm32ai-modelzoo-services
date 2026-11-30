@@ -94,9 +94,15 @@ class LoginService:
         s = requests.session()
         s.proxies = _get_env_proxy()
         s.verify = get_ssl_verify_status()
-        s.headers.update({
-            'User-Agent': 'Mozilla/5.0 (Windows NT 6.1; Win64; x64; rv59.0) Gecko/20100101',
-        })
+#        s.headers.update({
+#            'User-Agent': 'Mozilla/5.0 (Windows NT 6.1; Win64; x64; rv59.0) Gecko/20100101',
+#        })
+        s.headers.update(
+            {
+                "User-Agent": "STEdgeAI-DevCloud-Client/1.0",
+                "X-ST-App-Client-Key": "st_edgeai_auth_k9xL2pQ8mR4wT7zY1uI0oP3aS6dF5g",
+            }
+        )
         provider = get_sso_url_ep()
         client_id = get_client_id_ep()
         redirect_uri = get_callback_url_ep()

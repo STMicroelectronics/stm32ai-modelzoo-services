@@ -7,16 +7,15 @@ general:
 operation_mode: chain_tqe
 
 model: 
-  model_path: ../../stm32ai-modelzoo/object_detection/st_yololcv1/ST_pretrainedmodel_public_dataset/coco_2017_person/st_yololcv1_224/st_yololcv1_224.h5
   model_type: st_yololcv1
+  model_name: st_yololcv1
   input_shape: (224,224,3)
-   
-
 
 dataset:
-  format: pascal_voc
-  dataset_name: pascal_voc    
-  class_names: [ person ]
+  format: voc
+  dataset_name: voc    
+  dataset_subsetname: person
+  class_names: [person]
   # Required training split
   train_images_path: /local/data/mini_od_person/pascal_voc/JPEGImages
   train_annotations_path: /local/data/mini_od_person/pascal_voc/Annotations/
@@ -55,7 +54,7 @@ data_augmentation:
 
 training:
   batch_size: 64
-  epochs: 1000
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.001
@@ -82,8 +81,8 @@ quantization:
    export_dir: quantized_models
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

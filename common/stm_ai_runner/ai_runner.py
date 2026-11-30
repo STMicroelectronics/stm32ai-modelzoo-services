@@ -1,12 +1,12 @@
 ###################################################################################
-#   Copyright (c) 2021,2024 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
 #   If no LICENSE file comes with this software, it is provided AS-IS.
 ###################################################################################
 """
-ST AI runner - Unified interface for ST.AI delpoyed models
+AI runner - Unified interface for ST.AI deployed models
 """
 
 import sys
@@ -19,7 +19,12 @@ import tqdm
 
 import numpy as np
 
-from .utils import get_logger, TableWriter, truncate_name
+
+from .utils import TableWriter
+from .utils import truncate_middle
+from .utils import CustomLoggerAdapter
+from .utils import get_logger
+from .utils import AiRunnerError
 from .stm_ai_utils import IOTensor
 from .__version__ import __version__
 
@@ -27,32 +32,6 @@ from .__version__ import __version__
 LEGACY_INFO_DICT_VERSION = (1, 2)
 STAI_INFO_DICT_VERSION = (2, 0)
 _LOGGER_FILE_NAME_ = 'ai_runner.log'
-
-
-class AiRunnerError(Exception):
-    """Base exceptions for errors raised by AIRunner"""
-    error = 800
-    idx = 0
-
-    def __init__(self, mess=None):
-        self.mess = mess
-        super(AiRunnerError, self).__init__(mess)
-
-    def code(self):
-        """Return code number"""  # noqa: DAR101,DAR201,DAR401
-        return self.error + self.idx
-
-    def __str__(self):
-        """Return formatted error description"""  # noqa: DAR101,DAR201,DAR401
-        _mess = ''
-        if self.mess is not None:
-            _mess = '{}'.format(self.mess)
-        else:
-            _mess = type(self).__doc__.split('\n')[0]
-        _msg = 'E{}({}): {}'.format(self.code(),
-                                    type(self).__name__,
-                                    _mess)
-        return _msg
 
 
 class HwIOError(AiRunnerError):
@@ -130,10 +109,10 @@ class AiHwDriver(ABC):
         self._logger = None
 
     @property
-    def is_connected(self):
+    def is_connected(self) -> bool:
         """Indicate if the driver is connected"""
         # noqa: DAR101,DAR201,DAR401
-        return bool(self._hdl)
+        return self._hdl is not None
 
     def set_parent(self, parent):
         """"Set parent object"""  # noqa: DAR101,DAR201,DAR401
@@ -493,16 +472,50 @@ def _io_details_to_desc(details: List, iotype: AiTensorType = AiTensorType.INPUT
 
 
 class AiRunner:
-    """AI Runner, interpreter interface for st.ai runtime.
+    """Unified interface for connecting to and invoking ST AI runtimes.
 
-    !!! example
-        ```python
-           from stm_ai_runner import AiRunner
-           runner = AiRunner()
-           runner.connect('serial')  # connection to a board (default)
-           ...
-           outputs, _ = runner.invoke(input_data)  # invoke the model
-        ```
+    ``AiRunner`` resolves a runtime driver from the connection description,
+    discovers the deployed models, exposes their input/output metadata, and
+    runs inference using NumPy arrays. A runner can manage several deployed
+    models through :meth:`session`; when no model name is supplied, operations
+    use the first discovered model.
+
+    Parameters
+    ----------
+    logger : logging.Logger or None, default=None
+        Logger used by the runner. When ``None``, a logger is created with the
+        runner class name and writes to the default AI Runner log file.
+    debug : bool, default=False
+        Create the default logger at ``DEBUG`` level.
+    verbosity : int, default=0
+        Create the default logger at ``INFO`` level when greater than zero.
+    raise_on_error : bool, default=False
+        Store whether driver errors should be raised by the runner.
+
+    Notes
+    -----
+    Call :meth:`connect` before querying model information or invoking a
+    model. ``connect`` returns ``True`` on success and ``False`` on failure;
+    :meth:`get_error` returns the corresponding human-readable error message.
+    :meth:`invoke` accepts one NumPy array for a single-input model or a list
+    of arrays for a multiple-input model, and returns output arrays together
+    with profiling information. Call :meth:`disconnect` when the runtime is
+    no longer needed.
+
+    Examples
+    --------
+    ```python
+    from stm_ai_runner import AiRunner
+
+    runner = AiRunner()
+    runner.connect('serial')
+    outputs, profiler = runner.invoke(input_data)
+    runner.disconnect()
+    ```
+
+    ``Caps`` describes driver capabilities and ``Mode`` selects optional
+    invocation modes such as per-layer profiling, debug output, and
+    performance-only execution.
     """
 
     class Caps(Enum):
@@ -520,12 +533,14 @@ class AiRunner:
         IO_ONLY = 0
         PER_LAYER = 1 << 0
         PER_LAYER_WITH_DATA = 1 << 1
-        FIXED_INPUT = 1 << 2                # deprecated
-        CONST_VALUE = 1 << 2
-        PERF_ONLY = 1 << 3
-        DEBUG = 1 << 8
+        FIXED_INPUT = 1 << 2          # deprecated
+        CONST_VALUE = 1 << 3
+        PERF_ONLY = 1 << 4
+        DEBUG = 1 << 5
 
-    def __init__(self, logger=None, debug=False, verbosity=0):
+    def __init__(self, logger: Optional[Union[logging.Logger, CustomLoggerAdapter]] = None,
+                 debug: bool = False, verbosity: int = 0,
+                 raise_on_error: bool = False):
         """
         Constructor
 
@@ -533,21 +548,23 @@ class AiRunner:
         ----------
         logger
             Logger object which must be used
-        debug
+        debug: bool
             Logger is created with DEBUG level if True
-        verbosity
+        verbosity: int
             Logger is created with INFO level if > 0
+        raise_on_error: bool
+            Raise an exception on error if True
         """
         self._sessions = []
-        self._names = []
-        self._drv = None
+        self._names: List[str] = []
+        self._drv: Optional[Any] = None
         if logger is None:
-            lvl = logging.DEBUG if debug else logging.INFO if verbosity else logging.INFO  # WARNING
-            logger = get_logger(self.__class__.__name__, lvl, filename=_LOGGER_FILE_NAME_)  # , with_prefix=True)
+            lvl = logging.DEBUG if debug else logging.INFO if verbosity else logging.WARNING
+            logger = get_logger(self.__class__.__name__, lvl, color=True, filename=_LOGGER_FILE_NAME_)
         self._logger = logger
         self._logger.debug('creating "%s" object (v%s)', str(self.__class__.__name__), __version__)
-        self._debug = debug
-        self._last_err = None
+        self._last_err: Optional[str] = None
+        self._raise_on_error: bool = raise_on_error
 
     @staticmethod
     def version():
@@ -577,7 +594,7 @@ class AiRunner:
         # noqa: DAR101,DAR201,DAR401
         return False if not self._drv else self._drv.is_connected
 
-    def _check_name(self, name: Optional[str]) -> Optional[str]:
+    def _check_name(self, name: Optional[Union[str, int]] = None) -> Optional[str]:
         """Return a valid c-network name"""  # noqa: DAR101,DAR201,DAR401
         if not self._names:
             return None
@@ -683,21 +700,22 @@ class AiRunner:
         outputs_details = info_['outputs'] if info_ else []
         return _io_details_to_desc(outputs_details, iotype=AiTensorType.OUTPUT)
 
-    def _align_requested_mode(self, mode):
+    def _align_requested_mode(self, mode: "AiRunner.Mode") -> "AiRunner.Mode":
         """Align requested mode with drv capabilities"""  # noqa: DAR101,DAR201,DAR401
+        req_mode = AiRunner.Mode(mode.value) if isinstance(mode, AiRunner.Mode) else mode
         aligned_mode = AiRunner.Mode.IO_ONLY
-        if mode & AiRunner.Mode.PER_LAYER:
+        if req_mode & AiRunner.Mode.PER_LAYER:
             if AiRunner.Caps.PER_LAYER in self._drv.capabilities:
                 aligned_mode |= AiRunner.Mode.PER_LAYER
-        if mode & AiRunner.Mode.PER_LAYER_WITH_DATA and\
+        if req_mode & AiRunner.Mode.PER_LAYER_WITH_DATA and\
            AiRunner.Caps.PER_LAYER_WITH_DATA in self._drv.capabilities:
             aligned_mode |= AiRunner.Mode.PER_LAYER
             aligned_mode |= AiRunner.Mode.PER_LAYER_WITH_DATA
-        if mode & AiRunner.Mode.FIXED_INPUT:
+        if req_mode & AiRunner.Mode.FIXED_INPUT:
             aligned_mode |= AiRunner.Mode.FIXED_INPUT
-        if mode & AiRunner.Mode.DEBUG:
+        if req_mode & AiRunner.Mode.DEBUG:
             aligned_mode |= AiRunner.Mode.DEBUG
-        if mode & AiRunner.Mode.PERF_ONLY:
+        if req_mode & AiRunner.Mode.PERF_ONLY:
             aligned_mode |= AiRunner.Mode.PERF_ONLY
         return aligned_mode
 
@@ -782,7 +800,7 @@ class AiRunner:
 
         callback = kwargs.pop('callback', None)
         mode = self._align_requested_mode(kwargs.pop('mode', AiRunner.Mode.IO_ONLY))
-        disable_pb = kwargs.pop('disable_pb', False) or self._debug
+        disable_pb = kwargs.pop('disable_pb', False) or self._logger.isEnabledFor(logging.DEBUG)
         io_extra_bytes = kwargs.pop('io_extra_bytes', False)
         option = kwargs.pop('option', 0)
 
@@ -889,35 +907,30 @@ class AiRunner:
 
     def connect(self, desc=None, **kwargs):
         """Connect to a given runtime defined by desc"""  # noqa: DAR101,DAR201,DAR401
-        from .ai_resolver import ai_runner_resolver
+        from .ai_resolver import ai_runner_resolver  # pylint: disable=import-outside-toplevel
 
-        self._logger.debug("resolving('desc' parameter: '%s')..", str(desc))
+        self._logger.debug("-> opening driver 'desc'='%s'", str(desc))
         self._release_all()
 
-        self._drv, desc_ = ai_runner_resolver(self, desc)
-
-        if self._drv is None:
-            self._last_err = desc_
-            self._logger.debug(desc_)
-            return False
-
-        self._logger.debug("'desc' parameter for '%s' driver: '%s'", str(self._drv.__class__.__name__), str(desc_))
-        self._logger.debug('connecting..')
-
         try:
-            self._drv.connect(desc_, **kwargs)
-        except Exception as e:   # pylint: disable=broad-except
+            self._drv, param_ = ai_runner_resolver(self, desc)
+            self._logger.debug("connecting.. params='%s', kwargs='%s'" % (str(param_), str(kwargs)))
+            self._drv.connect(param_, **kwargs)
+
+        except Exception as e:  # pylint: disable=broad-except
             self._last_err = str(e)
+            if self._raise_on_error:
+                raise e
             return False
 
         if not self._drv.is_connected:
-            self._logger.debug('connection failed')
             self._release_all()
         else:
-            self._logger.debug('connection successful')
             self._names = self._drv.discover(flush=True)
             for name_ in self._names:
                 self._sessions.append(AiRunnerSession(name_))
+
+        self._logger.debug("<- connected '%s'", "successful" if self.is_connected else "failed")
         return self.is_connected
 
     def session(self, name: Optional[str] = None) -> Optional[AiRunnerSession]:
@@ -930,6 +943,8 @@ class AiRunner:
                 if name == ses_.name:
                     ses_.acquire(self)
                     return ses_
+        if self._raise_on_error:
+            raise InvalidParamError(f"Invalid model name '{name}'")
         return None
 
     def disconnect(self, force_all: bool = True) -> bool:
@@ -953,7 +968,7 @@ class AiRunner:
             """."""   # noqa: DAR101,DAR201,DAR401
             return '.'.join([str(v) for v in version])
 
-        print_drv = print if print_fn is None else print_fn  # noqa: T002,T202
+        print_drv = self._logger.info if print_fn is None else print_fn  # noqa: T002,T202
 
         dict_info = self.get_info(name)
         if not dict_info:
@@ -967,8 +982,8 @@ class AiRunner:
         # C-Model/RT description - report the model & RT info
 
         for idx, in_ in enumerate(dict_info['inputs']):
-            name_ = truncate_name(in_['name'], 20)
-            attr_ = f"I[{idx+1}/{len(dict_info['inputs'])}] \'{name_}\'"
+            name_ = truncate_middle(in_['name'], 20)
+            attr_ = f"I[{idx + 1} / {len(dict_info['inputs'])}] \'{name_}\'"
             if 'io_tensor' in in_:
                 table_w.add_row([attr_, ':', in_['io_tensor'].to_str('all+no-name', short=False)])
             else:
@@ -977,8 +992,8 @@ class AiRunner:
                 table_w.add_row([attr_, ':', input_description])
 
         for idx, out_ in enumerate(dict_info['outputs']):
-            name_ = truncate_name(out_['name'], 20)
-            attr_ = f"O[{idx+1}/{len(dict_info['outputs'])}] \'{name_}\'"
+            name_ = truncate_middle(out_['name'], 20)
+            attr_ = f"O[{idx + 1} / {len(dict_info['outputs'])}] \'{name_}\'"
             if 'io_tensor' in out_:
                 table_w.add_row([attr_, ':', out_['io_tensor'].to_str('all+no-name', short=False)])
             else:
@@ -1050,9 +1065,7 @@ class AiRunner:
         if dev_attrs_:
             table_w.add_row(['device.attrs', ':', dev_attrs_])
 
-        res = table_w.getvalue(endline=True)
-        for line in res.splitlines():
-            print_drv(line)
+        table_w.dump(pfn=print_drv)
         table_w.close()
 
     def print_profiling(self, inputs, profiler, outputs, print_fn=None, **kwargs):
@@ -1177,7 +1190,7 @@ class AiRunner:
                 profiler['debug']['host_duration'] / 1000)])
             table_w.add_row(['used mode', ':', profiler['mode']])
             nb_c_nodes = len(profiler['c_nodes']) if profiler['c_nodes'] else 'n.a.'
-            table_w.add_row(['number of c-node', ':', nb_c_nodes])
+            table_w.add_row(['number of c-node', ':', nb_c_nodes])  # type: ignore[list-item]
             table_w.add_separator()
 
         res = table_w.getvalue()
@@ -1200,8 +1213,8 @@ class AiRunner:
             table_w.set_header(header)
 
             dur_all = np.array(profiler['c_durations']).mean()
-            dur_cumul = 0
-            perc_cumul = 0
+            dur_cumul: float = 0
+            perc_cumul: float = 0
             for c_id, c_node in enumerate(profiler['c_nodes']):
                 durs = np.array(c_node['c_durations'])
                 ext_ = ''
@@ -1241,12 +1254,15 @@ class AiRunner:
             table_w.add_separator()
             table_w.add_row(['total', '', '', dur_fmt.format(dur_cumul), '', '', perf_counters_cumul_res, ''])
 
+            inf_per_sec = 1000.0 / dur_cumul if dur_cumul > 0.0 else 'n.a.'
             if perf_counters_cumul and len(perf_counters_cumul) > 1:
-                inf_per_sec = 1000 / dur_cumul
                 total_ = sum(perf_counters_cumul)
-                perf_counters_cumul_res = '[{} ]'.format(' '.join([counter_perc_fmt.format((val * 100) / total_)
-                                                                  for val in perf_counters_cumul]))
+                perf_counters_cumul_res = '[{} ]'.format(
+                    ' '.join([counter_perc_fmt.format((val * 100) / total_)  # type: ignore[operator]
+                             for val in perf_counters_cumul]))
                 table_w.add_row(['', '', '', f'{inf_per_sec:.2f} inf/s', '', '', perf_counters_cumul_res, ''])
+            elif dur_cumul > 0.0:
+                table_w.add_row(['', '', '', f'{inf_per_sec:.2f} inf/s', '', '', '', ''])
 
             res = table_w.getvalue(fmt='...>>>..', endline=True)
             for line in res.splitlines():
@@ -1256,8 +1272,8 @@ class AiRunner:
             # HW/SW activity
             if total_ > 0 and len(perf_counters_cumul) > 1:
                 # Calculate total cpu activity ONLY FOR epoch HW (cpu prog + cpu clean)
-                cpu_epoch_hw = total_ - perf_counters_cumul[1] - cpu_epoch_sw
-                npu_perc_ = perf_counters_cumul[1] * 100 / total_
+                cpu_epoch_hw = total_ - perf_counters_cumul[1] - cpu_epoch_sw  # type: ignore[operator]
+                npu_perc_ = perf_counters_cumul[1] * 100 / total_  # type: ignore[operator]
                 sw_perc_ = cpu_epoch_sw * 100 / total_
                 cpu_swctrl_percent = f'{cpu_epoch_hw * 100 / total_:.1f}%'
                 indent_ = ' ' * indent

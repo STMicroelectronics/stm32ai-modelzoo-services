@@ -1,11 +1,14 @@
-model:
-   model_path: ../../stm32ai-modelzoo/image_classification/mobilenetv2/ST_pretrainedmodel_public_dataset/tf_flowers/mobilenetv2_a035_128_fft/mobilenetv2_a035_128_fft.keras
-
 operation_mode: evaluation
 
+model:
+   model_name: mobilenetv2_a035
+   input_shape: (128, 128, 3)
+   model_precision: float32
+
 dataset:
-   dataset_name: tf_flowers
-   test_path: ./datasets/flower_photos_testset
+   dataset_name: food101
+   classes_file_path: ./datasets/labels_food101.txt
+   test_path: /local/datasets/ic_food101_official/test
 
 preprocessing:
    rescaling:
@@ -17,8 +20,8 @@ preprocessing:
    color_mode: rgb
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

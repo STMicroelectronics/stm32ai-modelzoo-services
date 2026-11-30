@@ -14,7 +14,7 @@ from pose_estimation.tf.src.data_augmentation import pose_random_affine, pose_ra
 
 
 
-def data_augmentation(images, gt_labels, config=None, pixels_range=None, current_res=None):
+def data_augmentation(images, gt_labels, config=None, pixels_range=None, current_res=None, flip_indices=None):
     """
     This function is called every time a new batch of input images needs 
     to be augmented before it gets presented to the model to train. 
@@ -30,6 +30,10 @@ def data_augmentation(images, gt_labels, config=None, pixels_range=None, current
             Config dictionary created from the YAML file.
             Contains the names and the arguments of the data augmentation
             functions to apply to the input images.
+        flip_indices:
+            Optional list of integers, permutation applied to the keypoints
+            by the `random_flip` function (`dataset.flip_indices` in the YAML file).
+            If not provided, the known presets for 17 and 13 keypoints are used.
     """
 
     def _get_arg_values(used_args, default_args, function_name):
@@ -206,22 +210,9 @@ def data_augmentation(images, gt_labels, config=None, pixels_range=None, current
                             change_rate=args.change_rate)
 
         elif fn == 'random_crop':
-            default = {'crop_center_x': (0.25, 0.75),
-                       'crop_center_y': (0.25, 0.75),
-                       'crop_width': (0.6, 0.9),
-                       'crop_height': (0.6, 0.9),
-                       'interpolation': 'bilinear',
-                       'change_rate': 0.9}
-            args = _get_arg_values(args, default, fn)
-            images, gt_labels = pose_random_misc.objdet_random_crop(
-                            images,
-                            gt_labels,
-                            crop_center_x=args.crop_center_x,
-                            crop_center_y=args.crop_center_y, 
-                            crop_width=args.crop_width, 
-                            crop_height=args.crop_height, 
-                            interpolation=args.interpolation, 
-                            change_rate=args.change_rate)
+            # Cropping an image changes the visible keypoints and the boxes, which is not supported for pose estimation
+            raise ValueError("\nThe data augmentation function `random_crop` is not supported for pose estimation.\n"
+                             "Please check the 'data_augmentation' section of your configuration file.")
 
         elif fn == 'random_flip':
             default = {'mode': None, 'change_rate': 0.5}
@@ -230,14 +221,15 @@ def data_augmentation(images, gt_labels, config=None, pixels_range=None, current
                             images,
                             gt_labels,
                             mode=args.mode,
-                            change_rate=args.change_rate)
+                            change_rate=args.change_rate,
+                            flip_indices=flip_indices)
 
         elif fn == 'random_translation':
             default = {'width_factor': None, 'height_factor': None,
                        'fill_mode': 'reflect', 'interpolation': 'bilinear', 'fill_value': 0.0,
                        'change_rate': 1.0} 
             args = _get_arg_values(args, default, fn)
-            images, gt_labels = pose_random_affine.objdet_random_translation(
+            images, gt_labels = pose_random_affine.pose_random_translation(
                             images,
                             gt_labels,
                             width_factor=args.width_factor,
@@ -268,7 +260,7 @@ def data_augmentation(images, gt_labels, config=None, pixels_range=None, current
                        'change_rate': 1.0}
             args = _get_arg_values(args, default, fn)            
             axis = fn[-1] if fn[-2:] in ('_x', '_y') else 'xy'
-            images, gt_labels = pose_random_affine.objdet_random_shear(
+            images, gt_labels = pose_random_affine.pose_random_shear(
                             images,
                             gt_labels,
                             factor=args.factor,
@@ -283,7 +275,7 @@ def data_augmentation(images, gt_labels, config=None, pixels_range=None, current
                        'fill_mode': 'reflect', 'interpolation': 'bilinear', 'fill_value': 0.0,
                        'change_rate': 1.0} 
             args = _get_arg_values(args, default, fn)
-            images, gt_labels = pose_random_affine.objdet_random_zoom(
+            images, gt_labels = pose_random_affine.pose_random_zoom(
                             images,
                             gt_labels,
                             width_factor=args.width_factor,

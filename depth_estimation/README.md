@@ -1,34 +1,25 @@
 # Depth Estimation STM32 model zoo
 
+Depth Estimation predicts relative scene depth from a single image, enabling applications such as obstacle avoidance, 3D scene reconstruction, and augmented reality on STM32 devices. This use case is implemented with TensorFlow tooling.
 
-## Directory components:
-* [docs](./docs/) contains all readmes and documentation specific to the depth estimation use case.
-* [src](./docs/README_OVERVIEW.md) contains tools to train, evaluate, benchmark, quantize and deploy your model on your STM32 target.
+## Operation modes
 
-## Quick & easy examples:
-The `operation_mode` top-level attribute specifies the operations or the service you want to execute. This may be single operation or a set of chained operations.
-
-You can refer to readme links below that provide typical examples of operation modes, and tutorials on specific services:
-
-   - [benchmarking](./docs/README_BENCHMARKING.md)
-   - [prediction](./docs/README_PREDICTION.md)
-
-All .yaml configuration examples are located in [config_file_examples](./config_file_examples/) folder.
-
-The different values of the `operation_mode` attribute and the corresponding operations are described in the table below. In the names of the chain modes, 't' stands for training, 'e' for evaluation, 'q' for quantization, 'b' for benchmark and 'd' for deployment on an STM32 board.
+The `operation_mode` attribute selects the service to run. This use case currently implements prediction and benchmarking.
 
 | operation_mode attribute | Operations                                                                                                                                           |
 |:---------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------|
-| `prediction`   | Predict the classes some images belong to using a float or quantized model                                                                           |
-| `benchmarking` | Benchmark a float or quantized model on an STM32 board                                                                                               |
+| `prediction`   | Generate depth-map visualizations from images                                                                               |
+| `benchmarking` | Measure model memory footprints and inference performance for a supported STM32 target                                                              |
 
-The `model_type` attribute currently supported for the depth estimation is `fast_depth` : depth estimation model.
-
-
-## You don't know where to start? You feel lost?
-Don't forget to follow our tuto below for a quick ramp up : 
-* [How can I quickly check the performance of my model using the dev cloud?](./docs/tuto/how_to_quickly_benchmark_the_performances_of_a_model.md)
+The currently supported `model_type` is `fast_depth`. Prediction supports TFLite and ONNX models; use the checked-in configurations as starting points.
 
 
-Remember that minimalistic yaml files are available [here](./config_file_examples/) to play with specific services, and that all pre-trained models in the [STM32 model zoo](https://github.com/STMicroelectronics/stm32ai-modelzoo/) are provided with their configuration .yaml file used to generate them. These are very good starting points to start playing with!
+Minimal example YAML files for prediction and benchmarking are available in [config_file_examples](./config_file_examples/). The [STM32 model zoo](https://github.com/STMicroelectronics/stm32ai-modelzoo/) also provides pretrained models and their configuration files.
 
+```{toctree}
+:maxdepth: 1
+Models <depth_estimation/models>
+Benchmarking <depth_estimation/benchmarking>
+Prediction <depth_estimation/prediction>
+
+```

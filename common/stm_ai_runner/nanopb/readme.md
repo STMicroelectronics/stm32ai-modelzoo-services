@@ -16,6 +16,7 @@ associated Python and embedded C API.
 
 + 2.1: original version (X-CUBE-AI 4.x up to 6.0)
 + 2.2: minor update in msg desc (X-CUBE-AI 7.0) to retreive RT/ARM desc.
++ 2.3: change nanopb version (STEdgeAI Core v3.0+)
 
 
 ## References
@@ -34,7 +35,7 @@ associated Python and embedded C API.
 
 # Implementation considerations
 
-- Currently the `0.3.9.1` version of the Proto Buffer compiler has been used.
+- Currently the `0.4.9.1` version of the Proto Buffer compiler has been used.
   See **[[3]][DOWNLOAD]** to download a ready to use binary package.
 
 
@@ -61,7 +62,7 @@ Install the generate files, `C_INSTALL_ROOT_DIR` should be also defined.
 should be also copied (from compiler package) to be able to build the
 STM32 firmware.
 
-    pb.h    (should be adapted: PB_FIELD_16BIT is defined)
+    pb.h
     pb_common.h pb_common.c
     pb_decode.h pb_decode.c
     pb_encode.h pb_encode.c

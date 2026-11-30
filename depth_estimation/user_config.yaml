@@ -5,13 +5,14 @@ general:
 operation_mode: prediction
 
 model:
-   model_path: ../../stm32ai-modelzoo/depth_estimation/fastdepth/Public_pretrainedmodel_public_dataset/nyu_depthv2/fastdepth_320/fastdepth_320_int8.tflite
    model_type: fast_depth
+   model_name: fastdepth
+   input_shape: [320, 320, 3]
+   model_precision: w8a8_ptq
 
 dataset: 
   dataset_name: nyu_depthv2
   prediction_path : ./datasets/nyu_depthv2/pred
-
 
 preprocessing:
   rescaling:
@@ -23,8 +24,8 @@ preprocessing:
   color_mode: rgb
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

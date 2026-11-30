@@ -7,12 +7,17 @@
 #  * If no LICENSE file comes with this software, it is provided AS-IS.
 #  *--------------------------------------------------------------------------------------------*/
 
+import os
+
 from omegaconf import DictConfig
 import numpy as np
 import tensorflow as tf
+import tqdm
 from tabulate import tabulate
 
 from common.model_utils.tf_model_loader import load_model_from_path
+from common.utils import ai_runner_interp, ai_interp_input_quant, ai_interp_outputs_dequant
+from arc_fault_detection.tf.src.utils import ai_runner_invoke
 
 
 class AFDTFLitePredictor:
@@ -30,6 +35,21 @@ class AFDTFLitePredictor:
         self.cfg = cfg
         self.model = model
         self.dataloaders = dataloaders
+
+    def _get_target(self) -> str:
+        """
+        Retrieves the prediction target from the configuration.
+        """
+        if self.cfg.prediction and self.cfg.prediction.target:
+            return self.cfg.prediction.target
+        return "host"
+
+    def _get_ai_runner_interpreter(self, target: str):
+        """
+        Retrieves the AI runner interpreter for the specified target ('host' returns None).
+        """
+        name_model = os.path.basename(self.cfg.model.model_path)
+        return ai_runner_interp(target, name_model)
 
     def _quantize_input(self, x: np.ndarray, input_details: dict) -> np.ndarray:
         """
@@ -80,15 +100,28 @@ class AFDTFLitePredictor:
         """
         input_detail = interpreter.get_input_details()[0]
         output_detail = interpreter.get_output_details()[0]
-        expected_shape = list(input_detail["shape"])
-        expected_shape[0] = x.shape[0]
-        interpreter.resize_tensor_input(input_detail["index"], expected_shape)
-        interpreter.allocate_tensors()
-        x_proc = self._quantize_input(x, input_detail)
-        interpreter.set_tensor(input_detail["index"], x_proc)
-        interpreter.invoke()
-        raw_out = interpreter.get_tensor(output_detail["index"])
-        return self._dequantize_output(raw_out, output_detail)
+        target = self._get_target()
+        if target == "host":
+            expected_shape = list(input_detail["shape"])
+            expected_shape[0] = x.shape[0]
+            interpreter.resize_tensor_input(input_detail["index"], expected_shape)
+            interpreter.allocate_tensors()
+            x_proc = self._quantize_input(x, input_detail)
+            interpreter.set_tensor(input_detail["index"], x_proc)
+            interpreter.invoke()
+            raw_out = interpreter.get_tensor(output_detail["index"])
+            return self._dequantize_output(raw_out, output_detail)
+        elif target in ("stedgeai_host", "stedgeai_h7p"):
+            # On-target/emulated inference only supports one sample per inference
+            ai_runner_interpreter = self._get_ai_runner_interpreter(target)
+            probs_list = []
+            for sample in tqdm.tqdm(x, total=x.shape[0]):
+                sample_proc = ai_interp_input_quant(ai_runner_interpreter, sample[None], '.tflite')
+                raw_out = ai_runner_invoke(sample_proc, ai_runner_interpreter)
+                probs_list.append(ai_interp_outputs_dequant(ai_runner_interpreter, [raw_out])[0])
+            return np.concatenate(probs_list, axis=0)
+        else:
+            raise ValueError(f"\nUnsupported prediction target: {target}")
 
     def _format_prediction_table(self, probs: np.ndarray, class_names):
         """

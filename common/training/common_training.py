@@ -18,6 +18,7 @@ from munch import DefaultMunch
 from omegaconf import DictConfig
 import numpy as np
 import tensorflow as tf
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 
 def set_all_layers_trainable_parameter(model: tf.keras.Model, trainable=True) -> None: 

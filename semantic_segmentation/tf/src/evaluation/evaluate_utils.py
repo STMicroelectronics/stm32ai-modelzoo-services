@@ -60,3 +60,26 @@ def iou_per_class(pred_mask: np.ndarray = None, true_mask: np.ndarray = None, nu
             ious_on_batch_class.append(iou_class)
 
     return ious_on_batch_class
+    
+
+def update_confusion(num_classes, ignore_label, pred, label):
+    """
+    Update confusion matrix for one image.
+    """
+    mask = (label != ignore_label) & (label < num_classes)
+
+    pred = pred[mask].astype(np.int64)
+    label = label[mask].astype(np.int64)
+    hist = np.bincount(num_classes * label + pred, minlength=num_classes ** 2).reshape(num_classes, num_classes)
+    return hist
+
+
+def compute_miou(confusion):
+    """
+    Compute mean IoU.
+    """
+    tp = np.diag(confusion)
+    fp = confusion.sum(axis=0) - tp
+    fn = confusion.sum(axis=1) - tp
+    ious = tp / (tp + fp + fn + 1e-6)
+    return float(np.nanmean(ious))

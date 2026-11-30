@@ -1,16 +1,18 @@
 operation_mode: evaluation
 
 model:
-   model_path: ../../stm32ai-modelzoo/object_detection/yolov2t/ST_pretrainedmodel_public_dataset/coco_2017_person/yolov2t_192/yolov2t_192.keras
    model_type: yolov2t
-   
-dataset:
-  format: tfs
-  dataset_name: coco
-  class_names: [person]
-  test_images_path: /local/data/mini_od_person/tfs/test/images
-  test_annotations_path: /local/data/mini_od_person/tfs/test/annotations
+   model_name: yolov2t  
+   input_shape: (192,192,3)
+   model_precision : float32
 
+dataset:
+  format: darknet_yolo
+  dataset_name: coco
+  dataset_subsetname: person
+  class_names: [person]
+  test_images_path: /local/data/mini_od_person/test/images
+  test_annotations_path: /local/data/mini_od_person/test/annotations
 
 preprocessing:
   rescaling: { scale: 1/127.5, offset: -1 }
@@ -31,8 +33,8 @@ tools:
       path_to_stedgeai: C:/ST/STEdgeAI/2.2/Utilities/windows/stedgeai.exe
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

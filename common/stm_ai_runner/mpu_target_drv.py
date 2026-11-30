@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2022 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -27,7 +27,7 @@ class MpuTargetDriver(AiRunnerDriver):
         self.info = None
         self.framework = None
         self.model = None
-        self.model_name = None
+        self.model_name = ''
         self.major = None
         self.micro = None
         self.minor = None
@@ -64,8 +64,10 @@ class MpuTargetDriver(AiRunnerDriver):
         # List all files and directories
         if "onnx" in self.framework:
             nbg_file = self.model_name.split('.onnx')[0] + ".nb"
-        if "tflite" in self.framework:
+        elif "tflite" in self.framework:
             nbg_file = self.model_name.split('.tflite')[0] + ".nb"
+        else:
+            raise AssertionError('Unexpected framework: {}'.format(self.framework))
         file = self.find_file(".", nbg_file)
         if file is not None:
             if self.cpu_exec == 1:
@@ -96,8 +98,8 @@ class MpuTargetDriver(AiRunnerDriver):
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
 
         if self.framework == "nb":
-            version = re.findall(r'\d+', result.stdout.decode("utf-8"))
-            version = str(version[0]) + '.' + str(version[1]) + '.' + str(version[2])
+            version_list = re.findall(r'\d+', result.stdout.decode("utf-8"))
+            version = str(version_list[0]) + '.' + str(version_list[1]) + '.' + str(version_list[2])
         else:
             version = result.stdout.decode("utf-8").rstrip()
 
@@ -157,6 +159,9 @@ class MpuTargetDriver(AiRunnerDriver):
         # noqa: DAR101,DAR201,DAR401
         """get tensors info"""
 
+        local_file_path = ''
+        remote_file_path = ''
+        code = ''
         if self.is_connected:
             path = "/usr/local/" + self.model_name
             local_file_path = "runtime.py"
@@ -222,9 +227,9 @@ if __name__ == \"__main__\":
             num_io = int(result_out[5])
             t_format = result_out[4]
             name = result_out[6]
-            if "float" in t_format:
+            if "float" in t_format:  # type: ignore[operator]
                 t_format = 0x01821040
-            elif "uint8" in t_format:
+            elif "uint8" in t_format:  # type: ignore[operator]
                 t_format = 0x00040440
             else:
                 t_format = 0x00840440

@@ -15,9 +15,10 @@ model:
   input_shape: (256,256,3)
 
 dataset:
-  format: pascal_voc
+  format: voc
   class_names: [person]
-  dataset_name: pascal_voc
+  dataset_name: voc
+  dataset_subsetname: person
   exclude_unlabeled: true
   download_data: false
   # Required training split
@@ -65,7 +66,7 @@ data_augmentation:
 training:
   dropout: null
   batch_size: 64
-  epochs: 400
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.0025
@@ -91,8 +92,8 @@ postprocessing:
   max_detection_boxes: 100
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

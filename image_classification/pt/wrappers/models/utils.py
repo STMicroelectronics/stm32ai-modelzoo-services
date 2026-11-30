@@ -9,7 +9,8 @@
 from common.model_utils.torch_utils import load_pretrained_weights
 from common.registries.model_registry import MODEL_WRAPPER_REGISTRY
 from common.model_utils.torch_utils import load_state_dict_partial
-from image_classification.pt.wrappers.models.checkpoints import CHECKPOINT_STORAGE_URL, MODEL_CHECKPOINTS
+from common.utils.models_utils import get_model_key
+from image_classification.pt.wrappers.models.checkpoints import CHECKPOINT_STORAGE_URL_IC, MODEL_CHECKPOINTS
 from urllib.parse import urljoin
 
 NUM_IMAGENET_CLASSES = 1000
@@ -26,7 +27,7 @@ def load_checkpoint_ic(model, cfg):
         - Custom datasets (food101, flowers102)
         - Imagenet handled externally
     """
-    dataset = cfg.model.pretrained_dataset.lower()
+    dataset_name = cfg.model.pretrained_dataset_name.lower()
     model_name = cfg.model.model_name
 
     # Direct model path — highest priority
@@ -37,18 +38,19 @@ def load_checkpoint_ic(model, cfg):
         return model
 
     # Custom datasets (Food101 / Flowers102)
-    elif dataset in ["food101", "flowers102", "imagenet", "vww"]:
-        checkpoint_key = f"{model_name}_dataset{dataset}_res{cfg.model.input_shape[1]}"
+    elif dataset_name in ["food101", "flowers102", "imagenet", "vww"]:
+#        checkpoint_key = f"{model_name}_dataset{dataset}_res{cfg.model.input_shape[1]}"
+        checkpoint_key = get_model_key(cfg=cfg)
         if checkpoint_key not in MODEL_CHECKPOINTS:
             print(f"No checkpoint found for {checkpoint_key}")
             return model
-        ckpt_path = urljoin(CHECKPOINT_STORAGE_URL + "/", MODEL_CHECKPOINTS[checkpoint_key])
+        ckpt_path = urljoin(CHECKPOINT_STORAGE_URL_IC, MODEL_CHECKPOINTS[checkpoint_key])
         model = load_pretrained_weights(model, str(ckpt_path))
-        print(f"Loaded {model_name} pretrained on {dataset}")
+        print(f"Loaded {model_name} pretrained on {dataset_name}")
         return model
     else:
         raise ValueError(
-            f'Could not find a pretrained checkpoint for model {model_name} on dataset {dataset}. \n'
+            f'Could not find a pretrained checkpoint for model {model_name} on dataset {dataset_name}. \n'
             'Use pretrained=False if you want to create a untrained model.'
         )
 

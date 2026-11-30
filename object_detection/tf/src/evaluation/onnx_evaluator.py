@@ -9,8 +9,11 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 import os
+import json
+from pathlib import Path
 import numpy as np
 import tqdm
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import onnx
 import onnxruntime
@@ -21,11 +24,12 @@ from omegaconf import DictConfig
 from timeit import default_timer as timer
 from datetime import timedelta
 from tabulate import tabulate
+from faster_coco_eval import COCO, COCOeval_faster
 
-from object_detection.tf.src.postprocessing import get_detections, generate_ssd_priors,convert_locations_to_boxes
+from object_detection.tf.src.postprocessing import get_detections, generate_ssd_priors, convert_locations_to_boxes, nms_box_filtering
 from object_detection.tf.src.models import model_family
 from object_detection.tf.src.utils import ai_runner_invoke
-from object_detection.tf.src.utils import ObjectDetectionMetricsData, calculate_objdet_metrics, calculate_average_metrics
+from object_detection.tf.src.utils import calculate_average_metrics
 from common.evaluation import model_is_quantized
 from common.utils import (
     ai_runner_interp, ai_interp_input_quant, ai_interp_outputs_dequant, log_to_file
@@ -47,6 +51,7 @@ class ONNXModelEvaluator:
         self.model = model
         self.test_ds = dataloaders['test']
         self.valid_ds = dataloaders['valid']
+        self.test_gt = dataloaders.get('test_gt')
         self.output_dir = HydraConfig.get().runtime.output_dir
         self.class_names = cfg.dataset.class_names
         self.eval_ds = None
@@ -169,22 +174,52 @@ class ONNXModelEvaluator:
                 ds = self.eval_ds.dataset
                 _, _, labels = ds[0]
                 num_labels = int(labels.shape[0])
+            num_labels = min(num_labels, 100)
+            num_labels = max(num_labels, 1)  # Ensure at least one label to avoid zero-dimension issues
         else:
             _, labels = iter(self.eval_ds).next()
             num_labels = int(tf.shape(labels)[1])
+            num_labels = min(num_labels, 100)
+            num_labels = max(num_labels, 1)  # Ensure at least one label to avoid zero-dimension issues
         
+
         cpp = self.cfg.postprocessing
-        metrics_data = None
-        num_detections = 0
+        coco_predictions = []
+
+        # For COCO datasets, the model outputs contiguous class indices (0..N-1),
+        # but the official COCO category IDs are non-contiguous (1..90 with gaps).
+        # Build a mapping contiguous_index -> real COCO category id from the GT json
+        # so predicted category IDs line up with the ground-truth categories.
+        coco_cat_id_map = None
+        if self.cfg.dataset.format == "coco":
+            if self.cfg.dataset.test_images_path:
+                _gt_for_cats = self.cfg.dataset.test_annotations_path
+            elif self.cfg.dataset.valid_images_path:
+                _gt_for_cats = self.cfg.dataset.valid_annotations_path
+            else:
+                _gt_for_cats = self.cfg.dataset.train_annotations_path
+            if _gt_for_cats and os.path.isfile(_gt_for_cats):
+                with open(_gt_for_cats, "r") as _f:
+                    _cats = json.load(_f).get("categories", [])
+                _sorted_ids = sorted(c["id"] for c in _cats)
+                coco_cat_id_map = {i: cid for i, cid in enumerate(_sorted_ids)}
 
         start_time = timer()
+        # COCO ground-truth accumulators
+        coco_images = []
+        coco_annotations = []
+        ann_id = 1
 
         for i, data in enumerate(tqdm.tqdm(self.eval_ds)):
             if self.cfg.model.framework == "torch":
                 if model_family(self.cfg.model.model_type) == "st_yolod":
-                    images, gt_labels, _, _ = data
+                    images, gt_labels, info, ids = data
                     images_np = images.cpu().numpy()
-                    gt_labels = gt_labels.cpu().numpy()
+                    orig_widths = info[1].cpu().numpy()
+                    orig_heights = info[0].cpu().numpy()
+
+                    gt_labels = gt_labels.cpu().numpy() 
+                    ids = ids.cpu().numpy()
                     # gt_labels shape: (batch, num_labels, 5) [class_id, x_center, y_center, width, height]
                     gt_labels = gt_labels.copy()
                     x_center = gt_labels[..., 1]
@@ -197,8 +232,19 @@ class ONNXModelEvaluator:
                     x_max = x_center + w / 2.0
                     y_max = y_center + h / 2.0
 
-                    # keep class id in index 0, replace [1:5] with [x_min, y_min, x_max, y_max]
-                    gt_labels = tf.stack([gt_labels[..., 0], x_min, y_min, x_max, y_max],axis=-1).numpy()
+
+                    # Build layout: [img_id, img_width, img_height, class_id, x_min, y_min, x_max, y_max]
+                    new_labels = np.zeros((*gt_labels.shape[:2], 8), dtype=np.float32)
+                    new_labels[..., 0] = ids.reshape(-1, 1)
+                    new_labels[..., 1] = orig_widths.reshape(-1, 1)  # orig_w  (info shape: [batch, 2] -> [h, w])
+                    aaa = new_labels[..., 1]
+                    new_labels[..., 2] = orig_heights.reshape(-1, 1)  # orig_h
+                    new_labels[..., 3] = gt_labels[..., 0]
+                    new_labels[..., 4] = x_min
+                    new_labels[..., 5] = y_min
+                    new_labels[..., 6] = x_max
+                    new_labels[..., 7] = y_max
+                    gt_labels = new_labels
                 if model_family(self.cfg.model.model_type) == "ssd":
                     # The DataLoader returns encoded boxes (MatchPrior targets), not raw GT.
                     # Fetching raw GT directly from the dataset using get_annotation().
@@ -213,7 +259,10 @@ class ONNXModelEvaluator:
                     is_coco = "coco" in dataset_name
                     
                     # Initialize GT labels (class_id, x1, y1, x2, y2) with zeros
-                    gt_labels = np.zeros((current_batch_size, num_labels, 5), dtype=np.float32)
+                    #gt_labels = np.zeros((current_batch_size, num_labels, 5), dtype=np.float32)
+                    # Build layout: [img_id, img_width, img_height, class_id, x_min, y_min, x_max, y_max]
+                    gt_labels = np.zeros((current_batch_size, num_labels, 8), dtype=np.float32)
+
 
                     for b in range(current_batch_size):
                         idx = i * batch_size + b
@@ -249,17 +298,49 @@ class ONNXModelEvaluator:
                                     else:
                                         # assume GT is already in correct scale
                                         orig_h, orig_w = image_size[0], image_size[1]
+
+                                    if self.cfg.dataset.format == "voc":
+                                        # Accumulate COCO-format ground truth from VOC annotations.
+                                        # Boxes are kept in original image scale (x_min, y_min, x_max, y_max).
+                                        coco_images.append({
+                                            "id": int(idx),
+                                            "width": int(orig_w),
+                                            "height": int(orig_h),
+                                            "file_name": f"{image_id}.jpg",
+                                        })
+                                        for oi in range(n_objs):
+                                            bx1, by1, bx2, by2 = [float(v) for v in gt_boxes[oi]]
+                                            bw = bx2 - bx1
+                                            bh = by2 - by1
+                                            coco_annotations.append({
+                                                "id": ann_id,
+                                                "image_id": int(idx),
+                                                "category_id": int(gt_classes[oi]),
+                                                "bbox": [round(bx1, 2), round(by1, 2), round(bw, 2), round(bh, 2)],
+                                                "area": round(bw * bh, 2),
+                                                "iscrowd": 0,
+                                            })
+                                            ann_id += 1
+
+                                    if self.cfg.dataset.format == "coco":
+                                        gt_labels[b, :n_objs, 0] = image_id
+                                    else:
+                                        gt_labels[b, :n_objs, 0] = idx
+                                    gt_labels[b, :n_objs, 1] = orig_w
+                                    gt_labels[b, :n_objs, 2] = orig_h
                                     
                                     # Classes: 1-based to 0-based (for metrics)
-                                    gt_labels[b, :n_objs, 0] = gt_classes[:n_objs] - 1
+                                    gt_labels[b, :n_objs, 3] = gt_classes[:n_objs] - 1 # Should be 1 based for coco
                                     
                                     # Boxes: Scale from original image size to model input size
                                     scaled_boxes = gt_boxes[:n_objs].astype(np.float32).copy()
-                                    scaled_boxes[:, [0, 2]] *= (image_size[1] / orig_w)  # x coords
-                                    scaled_boxes[:, [1, 3]] *= (image_size[0] / orig_h)  # y coords
-                                    gt_labels[b, :n_objs, 1:] = scaled_boxes
+                                    #scaled_boxes[:, [0, 2]] *= (image_size[1] / orig_w)  # x coords
+                                    #scaled_boxes[:, [1, 3]] *= (image_size[0] / orig_h)  # y coords
+                                    gt_labels[b, :n_objs, 4:] = scaled_boxes
+
             else:
                 images, gt_labels = data
+                gt_labels = gt_labels.numpy()  # Convert to numpy for easier manipulation
                 images_np = images.numpy()
 
             # Preprocessing: transpose if needed (e.g. channel last to channel first)
@@ -331,47 +412,161 @@ class ONNXModelEvaluator:
             #predictions = [np.transpose(e, [0, 2, 3, 1]) for e in predictions] # pde proposal
             boxes, scores = get_detections(self.cfg, predictions, image_size)
 
-            n_classes = len(self.class_names)
-            
-            if i == 0:
-                num_detections = boxes.shape[1]
-                metrics_data = ObjectDetectionMetricsData(
-                    num_labels, cpp.max_detection_boxes, n_classes,
-                    num_detections, dataset_size, batch_size
-                )
-            metrics_data.add_data(gt_labels, boxes, scores)
-            metrics_data.update_batch_index(i, cpp.confidence_thresh, cpp.NMS_thresh, image_size)
+            # Apply NMS to obtain final per-image detections.
+            # Use a very low score threshold so all predictions are kept for
+            # the COCO precision-recall sweep (COCOeval handles thresholding
+            # internally across [0.01 … 0.99]).
+            nmsed_boxes, nmsed_scores, nmsed_classes = nms_box_filtering(
+                boxes, scores,
+                max_boxes=cpp.max_detection_boxes,
+                score_threshold=cpp.confidence_thresh,
+                iou_threshold=cpp.NMS_thresh,
+            )
+            nmsed_boxes = nmsed_boxes.numpy()    # [batch, max_boxes, 4]  x1y1x2y2 norm
+            nmsed_scores = nmsed_scores.numpy()  # [batch, max_boxes]
+            nmsed_classes = nmsed_classes.numpy()  # [batch, max_boxes]
+
+            img_h_model, img_w_model = image_size[0], image_size[1]
+            current_batch_size = nmsed_boxes.shape[0]
+
+            # Extract img_id from GT labels: shape [batch, num_labels, 8] for TF,
+            # layout: [img_id, img_width, img_height, class_id, x, y, w, h]
+            batch_img_ids     = [int(gt_labels[b, 0, 0]) for b in range(current_batch_size)]
+            batch_img_widths  = [int(gt_labels[b, 0, 1]) for b in range(current_batch_size)]
+            batch_img_heights = [int(gt_labels[b, 0, 2]) for b in range(current_batch_size)]
+
+            for b in range(current_batch_size):
+                img_id   = batch_img_ids[b]
+                img_w_og = batch_img_widths[b] 
+                img_h_og = batch_img_heights[b]
+                for d in range(nmsed_boxes.shape[1]):
+                    score = float(nmsed_scores[b, d])
+                    if score == 0.0:
+                        continue
+                    x1_n, y1_n, x2_n, y2_n = nmsed_boxes[b, d]
+
+                    if not self.cfg.model.framework == "torch":
+                        cat_id = int(nmsed_classes[b, d]) + 1
+                        #cat_id = coco_cat_id_map[cat_idx] if coco_cat_id_map is not None else cat_idx + 1  # real COCO category id
+                    
+                        coco_predictions.append({
+                            "image_id": img_id,
+                            "category_id": cat_id,  # 1-based to match GT
+                            "bbox": [
+                                round(float(x1_n) * img_w_og, 2),
+                                round(float(y1_n) * img_h_og, 2),
+                                round(float(x2_n - x1_n) * img_w_og, 2),
+                                round(float(y2_n - y1_n) * img_h_og, 2),
+                            ],
+                            "score": round(score, 4),
+                        })
+                    else:
+                        cat_idx = int(nmsed_classes[b, d])
+                        cat_id = coco_cat_id_map[cat_idx] if coco_cat_id_map is not None else cat_idx + 1  # real COCO category id (contiguous index -> COCO id)
+                        if model_family(self.cfg.model.model_type) == "st_yolod":
+                            r = min(img_w_model / img_w_og, img_h_model / img_h_og)
+                            coco_predictions.append({
+                                "image_id": img_id,
+                                "category_id": cat_id, # COCO category IDs are 1-based
+                                "bbox": [
+                                    round(float(x1_n) / r * img_w_model , 2),
+                                    round(float(y1_n) / r * img_h_model , 2),
+                                    round(float((x2_n - x1_n)) / r * img_w_model, 2),
+                                    round(float((y2_n - y1_n)) / r * img_h_model, 2),
+                                ],
+                                "score": round(score, 4),
+                            })
+                        else:
+                            coco_predictions.append({
+                                "image_id": img_id,
+                                "category_id": cat_id, # COCO category IDs are 1-based
+                                "bbox": [
+                                    round(float(x1_n) * img_w_og, 2),
+                                    round(float(y1_n) * img_h_og, 2),
+                                    round(float((x2_n - x1_n)) * img_w_og, 2),
+                                    round(float((y2_n - y1_n)) * img_h_og, 2),
+                                ],
+                                "score": round(score, 4),
+                            })
 
         end_time = timer()
         eval_run_time = int(end_time - start_time)
         print("Evaluation run time: " + str(timedelta(seconds=eval_run_time)))
 
-        groundtruths, detections = metrics_data.get_data()
-        metrics = calculate_objdet_metrics(groundtruths, detections, cpp.IoU_eval_thresh)
+        # Build COCO ground truth for VOC datasets so COCOeval can be run.
+        voc_gt_dict = None
+        if self.cfg.dataset.format == "voc" and self.cfg.model.framework == "torch":
+            voc_gt_dict = {
+                "images": coco_images,
+                "annotations": coco_annotations,
+                "categories": [
+                    {"id": ci+1, "name": name} for ci, name in enumerate(self.class_names)
+                ],
+            }
+            print(f"VOC ground truth built in memory "
+                  f"({len(coco_images)} images, {len(coco_annotations)} annotations)")
 
-        self._display_objdet_metrics(metrics, self.class_names)
+        # Save COCO predictions JSON
+        coco_pred_path = os.path.join(self.output_dir, "coco_pred_tmp.json")
+        """with open(coco_pred_path, "w") as f:
+            json.dump(coco_predictions, f, indent=2)
+        print(f"COCO predictions saved to {coco_pred_path} ({len(coco_predictions)} detections)")"""
+        # The ground truth of TensorFlow datasets is provided by the data loaders
+        gt_dict = None
+        if self.cfg.model.framework == "torch":
+            if self.cfg.dataset.format == "coco":
+                if self.cfg.dataset.test_images_path:
+                    gt_json_path = self.cfg.dataset.test_annotations_path
+                elif not self.cfg.dataset.test_images_path and self.cfg.dataset.valid_images_path:
+                    gt_json_path = self.cfg.dataset.valid_annotations_path
+                else:
+                    gt_json_path = self.cfg.dataset.train_annotations_path
+
+                if os.path.isfile(gt_json_path):
+                    with open(gt_json_path, "r") as f:
+                        gt_dict = json.load(f)
+                else:
+                    print(f"[WARN] GT file not found at '{gt_json_path}'.")
+            else:
+                gt_dict = voc_gt_dict
+        else:
+            gt_dict = self.test_gt
+
+        # --- COCO mAP evaluation via faster_coco_eval ---
+        ap_50_95=0
+        ap_50=0
+        if not coco_predictions:
+            print("[WARN] No predictions — skipping COCO evaluation.")
+        elif gt_dict is None:
+            print("[WARN] No ground truth available — skipping COCO evaluation.")
+        else:
+            coco_gt = COCO()
+            coco_gt.dataset = gt_dict
+            coco_gt.createIndex()
+
+            coco_dt = coco_gt.loadRes(coco_predictions)
+            evaluator = COCOeval_faster(coco_gt, coco_dt, "bbox")
+            evaluator.evaluate()
+            evaluator.accumulate()
+            evaluator.summarize()
+
+            ap_50_95 = float(evaluator.stats[0])
+            ap_50    = float(evaluator.stats[1])
+
+            print("\n--- COCO mAP ---")
+            print(f"  AP@[0.50:0.95] : {ap_50_95:.4f}")
+            print(f"  AP@0.50        : {ap_50:.4f}")
+
+            model_type = "quantized" if model_is_quantized(model_path) else "float"
+            log_to_file(self.output_dir, f"{model_type}_model_AP_50_95: {ap_50_95:.4f}")
+            log_to_file(self.output_dir, f"{model_type}_model_AP_50: {ap_50:.4f}")
+            mlflow.log_metric(f"{model_type}_model_AP_50_95", round(100 * ap_50_95, 4))
+            mlflow.log_metric(f"{model_type}_model_AP_50",    round(100 * ap_50,    4))
 
         log_to_file(self.output_dir, f"ONNX object detection model dataset used: {self.cfg.dataset.dataset_name}")
+        return {"ap_50_95": ap_50_95, "ap_50": ap_50}
 
-        mpre, mrec, mAP = calculate_average_metrics(metrics)
-        model_type = "quantized" if model_is_quantized(model_path) else "float"
-        log_to_file(self.output_dir, "{}_model_mpre: {:.1f}".format(model_type, 100 * mpre))
-        log_to_file(self.output_dir, "{}_model_mrec: {:.1f}".format(model_type, 100 * mrec))
-        log_to_file(self.output_dir, "{}_model_map: {:.1f}".format(model_type, 100 * mAP))
-        
-        # Log metrics in mlflow
-        mlflow.log_metric(f"{model_type}_model_mpre", round(100 * mpre, 2))
-        mlflow.log_metric(f"{model_type}_model_mrec", round(100 * mrec, 2))
-        mlflow.log_metric(f"{model_type}_model_mAP", round(100 * mAP, 2))
-        
-        if self.cfg.postprocessing.plot_metrics:
-            print("\nPlotting precision versus recall curves")
-            plots_dir = os.path.join(self.output_dir, "precision_vs_recall_curves", os.path.basename(getattr(self.model, "model_path", "onnx_model")))
-            print("Plots directory:", plots_dir)
-            self._plot_precision_versus_recall(metrics, self.class_names, plots_dir)
 
-        print('[INFO] : Evaluation complete.')
-        return metrics
 
     def evaluate(self):
         """

@@ -1,65 +1,158 @@
 # Semantic Segmentation STM32 Model Zoo
 
-## Directory Structure & Main Components
+Semantic segmentation assigns a class label to every image pixel, enabling fine-grained scene understanding for applications such as road detection, medical imaging, and industrial inspection on STM32 devices.
 
-- **datasets/** — Contains supported datasets and step-by-step tutorials for creating, preparing, and customizing datasets for semantic segmentation:
-    - `pascal_voc_2012/`, `coco_2017_pascal_voc_2012/`, `n_class_coco_2017_pascal_voc_2012/`
-    - Guidance and scripts for dataset preparation
-    - Tutorials for dataset creation and augmentation
-- **tf** — Main Python package for all services (training, quantization, evaluation, prediction, benchmarking, deployment, etc.)
-- **config_file_examples** — Ready-to-use YAML config files for all services and chains (training, quantization, evaluation, prediction, benchmarking, deployment).
-- **outputs** — Stores experiment results, logs, and model artifacts (organized by date).
-- **docs** — All documentation and tutorials:
-    - Service-specific READMEs (training, quantization, evaluation, prediction, benchmarking, deployment, augmentation, datasets, models, overview, etc.)
-    - Tutorials in `docs/tuto/`
-    - Images in `docs/img/`
-- **stm32ai_main.py** — Main entry point for running services and chains.
-- **user_config.yaml** — User-editable config file for custom runs.
+This page takes you from dataset configuration to training, evaluation, and quantization. Each service is selected with the `operation_mode` attribute in a YAML file and launched with the same command.
 
----
+## Before you start
 
-## Quick Start & Examples
+1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+2. Run commands from the `semantic_segmentation/` folder:
 
-To get started, set the `operation_mode` in your config YAML to select a service or chain. See the following documentation for details and examples:
+   ```bash
+   cd stm32ai-modelzoo-services/semantic_segmentation
+   ```
 
-- [Training, chain_tqe, chain_tqeb](./docs/README_TRAINING.md)
-- [Quantization, chain_eqe, chain_qb](./docs/README_QUANTIZATION.md)
-- [Evaluation, chain_eqeb](./docs/README_EVALUATION.md)
-- [Benchmarking](./docs/README_BENCHMARKING.md)
-- [Prediction](./docs/README_PREDICTION.md)
-- [Deployment: STM32N6](./docs/README_DEPLOYMENT_STM32N6.md), [STM32MPU](./docs/README_DEPLOYMENT_MPU.md)
+3. Pretrained model availability and compatible input sizes are listed in the TensorFlow and PyTorch model guides.
 
-All configuration examples are in [config_file_examples/](./config_file_examples/).
+### Choose your framework
 
-The different values of the `operation_mode` attribute and the corresponding operations are described in the table below. In the names of the chain modes, 't' stands for training, 'e' for evaluation, 'q' for quantization, 'b' for benchmark and 'd' for deployment on an STM32 board.
+| | TensorFlow | PyTorch |
+|:--|:--|:--|
+| Example configurations | [config_file_examples/](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples) | [STDC](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/) and [BiSeNetV2](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/config_file_examples_pt/bisenet/) |
+| Full user configuration | [user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/user_config.yaml) | Use the model-specific examples in `config_file_examples_pt/` |
+| Model families | DeepLabV3 | STDCv1, decomposed STDCv1, BiSeNetV2 |
+| `model_name` examples | `st_deeplabv3_mnv2_a050_s16_asppv2` | `stdcv1_pt`, `st_stdcv1_decomposed_pt`, `bisenetv2_pt` |
+| `model.input_shape` | `(height, width, channels)`, e.g. `(416, 416, 3)` | `[channels, height, width]`, e.g. `[3, 320, 320]` |
+| Dataset names | `coco_voc` with a configured subset | `cocostuff`, `cocostuff_person`, `custom` |
+| Trained model artifacts | Keras model and exported ONNX model | `.pth` checkpoints and exported ONNX model |
+| Quantized model | TFLite or QDQ ONNX, depending on the quantizer | QDQ ONNX (`onnx_quantizer`) |
 
-| operation_mode attribute | Operations                                                                                                                                           |
-|:---------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------|
-| `training`| Train a model from the variety of segmentation models in the model zoo **(BYOD)** or your own model **(BYOM)**                                       |
-| `evaluation` | Evaluate the accuracy of a float or quantized model on a test or validation dataset                                                                  |
-| `quantization` | Quantize a float model                                                                                                                               |
-| `prediction`   | Predict the classes some images belong to using a float or quantized model                                                                           |
-| `benchmarking` | Benchmark a float or quantized model on an STM32 board                                                                                               |
-| `deployment`   | Deploy a model on an STM32 board                                                                                                                     |
-| `chain_tqeb`  | Sequentially: training, quantization of trained model, evaluation of quantized model, benchmarking of quantized model |
-| `chain_tqe`    | Sequentially: training, quantization of trained model, evaluation of quantized model                                                                 |
-| `chain_eqe`    | Sequentially: evaluation of a float model,  quantization, evaluation of the quantized model                                                          |
-| `chain_qb`     | Sequentially: quantization of a float model, benchmarking of quantized model                                                                         |
-| `chain_eqeb`   | Sequentially: evaluation of a float model,  quantization, evaluation of quantized model, benchmarking of quantized model                             |
-| `chain_qd`     | Sequentially: quantization of a float model, deployment of quantized model                                                                           |
+For PyTorch, set `model.framework: torch` and choose the architecture with `model.model_name`. The TensorFlow service uses `model.model_type` to select the model family. See the model guides for PyTorch checkpoint details.
 
+### How a run works
 
+```bash
+python stm32ai_main.py --config-path <config-folder> --config-name <config-file>.yaml
+```
 
+- Without `--config-path` and `--config-name`, the TensorFlow `user_config.yaml` is used. For PyTorch, start from a model-specific configuration under `config_file_examples_pt/`.
+- Each run creates an experiment directory under `experiments_outputs/`, containing `stm32ai_main.log`, model artifacts, and other outputs.
+- Override YAML values on the command line, for example `training.epochs=2` or `operation_mode=evaluation`.
+- Dataset paths in the examples are relative to the `semantic_segmentation/` directory. Update them to match your dataset; absolute paths can also be used.
 
-## You don't know where to start? You feel lost?
-Don't forget to follow our tuto below for a quick ramp up : 
-- [How to define and train my own model?](./docs/tuto/how_to_define_and_train_my_own_model.md)
-- [How to fine-tune a pretrained model on my own dataset?](./docs/tuto/how_to_finetune_a_model_zoo_model_on_my_own_dataset.md)
-- [How to check accuracy after quantization?](./docs/tuto/how_to_compare_the_accuracy_after_quantization_of_my_model.md)
-- [How to quickly benchmark model performance?](./docs/tuto/how_to_quickly_benchmark_the_performances_of_a_model.md)
-- [How to evaluate my model on STM32N6 target?](./docs/tuto/how_to_evaluate_my_model_on_stm32n6_target.md)
+## Prepare your dataset
 
-Minimalistic YAML templates are available in [config_file_examples/](./config_file_examples/). All pre-trained models in the [STM32 model zoo](https://github.com/STMicroelectronics/stm32ai-modelzoo/) are provided with their configuration YAML files.
+**TensorFlow:** use an image directory, a matching mask directory, and split-list files. The TensorFlow loader uses `dataset_name: coco_voc`, `dataset_subsetname`, and `class_names` to identify the prepared dataset and label mapping. See the TensorFlow datasets guide.
 
-For more details, see the [README_OVERVIEW.md](./docs/README_OVERVIEW.md).
+**PyTorch:** configure image and mask directories for each split. Images and masks are paired by basename; split-list files are not used. Supported dataset modes are `cocostuff` (171 classes), `cocostuff_person` (person/background), and `custom` (mask IDs are preserved). See the PyTorch datasets guide for folder layouts, label mappings, and path settings.
 
+## 1. Train a model
+
+### TensorFlow
+
+Start with [config_file_examples/training_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples/training_config.yaml). Set `model.model_type` and `model.model_name`, then point the training and validation paths to your images and masks. The example uses DeepLabV3 and the COCO-VOC person subset.
+
+```bash
+python stm32ai_main.py --config-path ./config_file_examples/ --config-name training_config.yaml
+```
+
+### PyTorch
+
+Choose the [STDC training config](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/training_config.yaml) or [BiSeNetV2 training config](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/bisenet/training_config.yaml). Set the dataset paths, `dataset_name`, `num_classes`, and model options. For example, STDC uses `model.framework: torch`, `model.model_name: stdcv1_pt`, and a channel-first `model.input_shape`.
+
+```bash
+python stm32ai_main.py --config-path ./config_file_examples_pt/stdc/ --config-name training_config.yaml
+```
+
+For BiSeNetV2, use `--config-path ./config_file_examples_pt/bisenet/` with the same config name. PyTorch checkpoints and the exported ONNX model are saved under the configured `general.saved_models_dir`. The STDC and BiSeNetV2 training details are in the PyTorch training guide.
+
+## 2. Evaluate a model
+
+Evaluation compares model predictions with annotation masks. Keep preprocessing and class mapping consistent with training, and set the validation or test image and annotation paths in the configuration.
+
+### TensorFlow
+
+Use [config_file_examples/evaluation_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples/evaluation_config.yaml):
+
+```bash
+python stm32ai_main.py --config-path ./config_file_examples/ --config-name evaluation_config.yaml
+```
+
+### PyTorch
+
+Use the [STDC evaluation config](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/evaluation_config.yaml) or the [BiSeNetV2 evaluation config](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/bisenet/evaluation_config.yaml):
+
+```bash
+python stm32ai_main.py --config-path ./config_file_examples_pt/stdc/ --config-name evaluation_config.yaml
+```
+
+See the evaluation guide for model selection, target options, and reported metrics.
+
+## 3. Quantize a model
+
+Quantization uses representative calibration images. Set `dataset.quantization_path` to an image directory; annotation masks are not required for calibration.
+
+### TensorFlow
+
+Start with [config_file_examples/quantization_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples/quantization_config.yaml):
+
+```bash
+python stm32ai_main.py --config-path ./config_file_examples/ --config-name quantization_config.yaml
+```
+
+### PyTorch
+
+Start with the [STDC quantization config](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/quantization_config.yaml) or the [BiSeNetV2 quantization config](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/bisenet/quantization_config.yaml):
+
+```bash
+python stm32ai_main.py --config-path ./config_file_examples_pt/stdc/ --config-name quantization_config.yaml
+```
+
+The PyTorch `onnx_quantizer` writes a QDQ ONNX model under `experiments_outputs/<date_time>/quantized_models/`. See the quantization guide for supported options.
+
+## 4. Run several steps at once
+
+Chained modes combine multiple services. For example, `chain_tqe` trains, quantizes, and evaluates the resulting model:
+
+```bash
+python stm32ai_main.py --config-path ./config_file_examples/ --config-name chain_tqe_config.yaml
+python stm32ai_main.py --config-path ./config_file_examples_pt/stdc/ --config-name chain_tqe_config.yaml
+```
+
+`chain_eqe` evaluates a float model, quantizes it, then evaluates the quantized model. Use the model-specific chain examples under `config_file_examples/` or `config_file_examples_pt/`.
+
+## Operation modes
+
+The `operation_mode` attribute selects a service. In chained mode names, `t` = training, `e` = evaluation, `q` = quantization, `b` = benchmarking, and `d` = deployment.
+
+| `operation_mode` | Operations |
+|:--|:--|
+| `training` | Train a model on a semantic-segmentation dataset. |
+| `evaluation` | Evaluate a float or quantized model against a labeled dataset. |
+| `quantization` | Quantize a float model. |
+| `prediction` | Generate a segmentation map for each input image. |
+| `benchmarking` | Benchmark a model on an STM32 target. |
+| `deployment` | Deploy a model on an STM32 target. |
+| `chain_tqe` | Train, quantize, and evaluate the model. |
+| `chain_tqeb` | Train, quantize, evaluate, and benchmark the model. |
+| `chain_eqe` | Evaluate a float model, quantize it, and evaluate the quantized model. |
+| `chain_eqeb` | Evaluate a float model, quantize it, evaluate and benchmark the quantized model. |
+| `chain_qb` | Quantize a float model and benchmark the quantized model. |
+| `chain_qd` | Quantize a float model and deploy the quantized model. |
+
+See the prediction, benchmarking, and deployment guides for those services.
+
+```{toctree}
+:maxdepth: 1
+
+Models <semantic_segmentation/models>
+Datasets <semantic_segmentation/datasets>
+Training <semantic_segmentation/training>
+Data Augmentation <semantic_segmentation/data_augmentation>
+Evaluation <semantic_segmentation/evaluation>
+Quantization <semantic_segmentation/quantization>
+Benchmarking <semantic_segmentation/benchmarking>
+Prediction <semantic_segmentation/prediction>
+Deployment <semantic_segmentation/deployment>
+```

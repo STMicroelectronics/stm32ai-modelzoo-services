@@ -5,23 +5,24 @@ general:
   global_seed: 127
   display_figures: False
 
-model:
-  model_type: deeplab
-  model_name: st_deeplabv3_mnv2_a050_s16_asppv2
-  input_shape: (416, 416, 3)
-
 operation_mode: chain_tqeb
 
+model:
+   model_type: deeplab
+   model_name: st_deeplabv3_mnv2_a050_s16_asppv2
+   input_shape: (416, 416, 3)
+   pretrained : True
+   
 dataset:
-  dataset_name: person_coco_2017_pascal_voc_2012
+  dataset_name: coco_voc
+  dataset_subsetname: person
   class_names: ["background", "person"]
-
-  training_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
-  training_masks_path: ./datasets/person_COCO2017_VOC2012/SegmentationClassAug
-  training_files_path: ./datasets/person_COCO2017_VOC2012/ImageSets/Segmentation/trainaug.txt
-  validation_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
-  validation_masks_path: ./datasets/person_COCO2017_VOC2012/SegmentationClassAug
-  validation_files_path: ./datasets/person_COCO2017_VOC2012/ImageSets/Segmentation/val.txt
+  train_images_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
+  train_annotations_path: ./datasets/person_COCO2017_VOC2012/SegmentationClassAug
+  train_files_path: ./datasets/person_COCO2017_VOC2012/ImageSets/Segmentation/trainaug.txt
+  val_images_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
+  val_annotations_path: ./datasets/person_COCO2017_VOC2012/SegmentationClassAug
+  val_files_path: ./datasets/person_COCO2017_VOC2012/ImageSets/Segmentation/val.txt
   
 preprocessing:
   rescaling: {scale: 1/127.5, offset: -1}
@@ -70,15 +71,15 @@ tools:
    stedgeai:
       optimization: balanced
       on_cloud: True
-      path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-   path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking:
    board: STM32MP257F-EV1
    
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

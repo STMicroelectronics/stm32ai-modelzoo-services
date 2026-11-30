@@ -1,0 +1,96 @@
+general:
+  project_name: my_project
+  saved_models_dir: saved_models
+  gpu_memory_limit: 12
+  num_threads_tflite: 12
+  global_seed: 127
+
+operation_mode: chain_tqe
+
+model: 
+  model_type: st_yololcv1
+  model_name: st_yololcv1
+  input_shape: (192,192,3)
+
+dataset:
+  format: coco
+  class_names: ["person"]
+  dataset_name: coco
+  exclude_unlabeled: false
+  download_data: false
+  max_gt: 20
+  train_images_path: /local/data/mini_od_person/coco/train2017
+  train_annotations_path: /local/data/mini_od_person/coco/annotations/person_train2017.json
+  val_images_path: /local/data/mini_od_person/coco/val2017
+  val_annotations_path: /local/data/mini_od_person/coco/annotations/person_val2017.json
+  test_images_path: /local/data/mini_od_person/coco/val2017
+  test_annotations_path: /local/data/mini_od_person/coco/annotations/person_val2017.json
+  quantization_path: /local/data/mini_od_person/coco/train2017
+  quantization_split: 0.1
+
+preprocessing:
+  rescaling:
+    scale: 1/255
+    offset: 0
+  resizing:
+    aspect_ratio: fit
+    interpolation: nearest
+  color_mode: rgb
+
+data_augmentation:
+  random_crop:
+    crop_center_x: (0.25, 0.75)
+    crop_center_y: (0.25, 0.75)
+    crop_width: (0.6, 0.9)
+    crop_height: (0.6, 0.9)
+    change_rate: 0.5
+  random_periodic_resizing:
+    period: 2
+    image_sizes:
+    - (192, 192)
+    - (224, 224)
+  random_contrast:
+    factor: 0.4
+  random_brightness:
+    factor: 0.3
+  random_flip:
+    mode: horizontal
+  random_rotation:
+    factor: 0.02
+    fill_mode: wrap
+    interpolation: nearest
+
+training:
+  dropout: null
+  batch_size: 64
+  epochs: 2
+  optimizer:
+    Adam:
+      learning_rate: 0.01
+  callbacks:
+    EarlyStopping:
+      monitor: val_loss
+      patience: 40
+      restore_best_weights: true
+      verbose: 1
+
+postprocessing:
+  confidence_thresh: 0.001
+  NMS_thresh: 0.5
+  IoU_eval_thresh: 0.5
+  plot_metrics: false
+  max_detection_boxes: 100
+      
+quantization:
+   quantizer: TFlite_converter
+   quantization_type: PTQ
+   quantization_input_type: uint8
+   quantization_output_type: float
+   export_dir: quantized_models
+
+mlflow:
+   uri: ./experiments_outputs/mlruns
+
+hydra:
+   run:
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

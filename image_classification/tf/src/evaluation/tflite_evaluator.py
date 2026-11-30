@@ -19,6 +19,7 @@ import numpy as np
 warnings.filterwarnings("ignore")
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 import tensorflow as tf
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import tqdm
 

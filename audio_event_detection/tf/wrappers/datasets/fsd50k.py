@@ -24,8 +24,8 @@ def get_fsd50k(cfg):
     Returns
     -------
     dict
-        Dictionary with keys: `train_ds`, `val_ds`, `quantization_ds`, `test_ds`,
-        `val_clip_labels`, `test_clip_labels`, `pred_ds`, `pred_clip_labels`, `pred_filenames`.
+        Dictionary with keys: `train`, `valid`, `quantization`, `test`,
+        `val_clip_labels`, `test_clip_labels`, `predict`, `pred_clip_labels`, `pred_filenames`.
     """
 
     time_pipeline, freq_pipeline = get_pipelines(cfg)
@@ -53,6 +53,10 @@ def get_fsd50k(cfg):
     file_extension = cfg.dataset.get("file_extension", ".wav")
     n_samples_per_garbage_class = cfg.dataset.get("n_samples_per_garbage_class", None)
     seed = cfg.dataset.get("seed", 133)
+    quantization_split = cfg.dataset.get("quantization_split", None) or 1.0
+    expand_last_dim = cfg.dataset.get("expand_last_dim", None)
+    if expand_last_dim is None:
+        expand_last_dim = True
     to_cache = cfg.dataset.get("to_cache", True)
     shuffle = cfg.dataset.get("shuffle", True)
     
@@ -75,13 +79,14 @@ def get_fsd50k(cfg):
                               only_keep_monolabel=only_keep_monolabel,
                               quantization_csv_path=quantization_csv_path,
                               quantization_audio_path=quantization_audio_path,
+                              quantization_split=quantization_split,
                               test_csv_path=test_csv_path,
                               test_audio_path=test_audio_path,
                               pred_audio_path=pred_audio_path,
                               use_garbage_class=use_garbage_class,
                               file_extension=file_extension,
                               n_samples_per_garbage_class=n_samples_per_garbage_class,
-                              expand_last_dim=True,
+                              expand_last_dim=expand_last_dim,
                               seed=seed)
     
     tf_datasets = dataset.get_tf_datasets(batch_size=batch_size,

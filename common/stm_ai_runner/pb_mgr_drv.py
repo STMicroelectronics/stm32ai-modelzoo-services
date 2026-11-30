@@ -1,290 +1,79 @@
 ###################################################################################
-#   Copyright (c) 2021, 2024 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
 #   If no LICENSE file comes with this software, it is provided AS-IS.
 ###################################################################################
 """
-ST AI runner - Driver for proto buff messages
+Driver for proto buff messages
 """
 
 import logging
 import os
 import time as t
-from typing import List, Tuple, Dict
+from typing import List, Dict, Optional, Union
+from copy import deepcopy
 
 import numpy as np
 
-from google.protobuf.internal.encoder import _VarintBytes  # type: ignore
+from google.protobuf.internal.encoder import _VarintBytes
+
 
 from .ai_runner import AiRunner, AiRunnerDriver, AiHwDriver, STAI_INFO_DICT_VERSION
 from .ai_runner import HwIOError, InvalidMsgError, NotInitializedMsgError, AiRunnerError
 from .ai_runner import InvalidParamError, InvalidModelError
-from .stm32_utility import stm32_id_to_str, stm32_attr_config, bsdchecksum, dump_ihex_file
-from .stellar_utility import stellar_id_to_str
+from .pb_utils import PbDeviceDecoder, PbRuntimeDecoder
+from .pb_utils import bsdchecksum, dump_ihex_file, to_version
 from . import stm32msg_pb2 as stm32msg
-from .stm_ai_utils import stm_ai_node_type_to_str, AiBufferFormat, IOTensor
-from .stm_ai_utils import RT_ST_AI_NAME, st_neural_art_node_type_to_str
-from .tflm_utils import tflm_node_type_to_str
-from .utils import set_log_level, get_log_level
+from .stm_ai_utils import AiBufferFormat, IOTensor
+
+from .pb_stm32_dev import Stm32PbDeviceDecoder
+from .pb_stellar_dev import StellarPbDeviceDecoder
+from .pb_stm32a_dev import Stm32aPbDeviceDecoder
+
+from .pb_neural_art_rt import STNeuralARTPbRuntimeDecoder
+from .pb_tflm_rt import TflmPbRuntimeDecoder
+from .pb_stai_rt import StaiPbRuntimeDecoder, RelocStaiPbRuntimeDecoder
+from .pb_experimental_rt import TvmPbRuntimeDecoder, GlowPbRuntimeDecoder
 
 
-__version__ = '2.1'
-
-
-def _to_version(ver):
-    """Convert uint32 version to tuple (major, minor, sub)"""  # noqa: DAR101,DAR201,DAR401
-    return (ver >> 24 & 0xFF, ver >> 16 & 0xFF, ver >> 8 & 0xFF)
-
-
-_SUPPORTED_AI_ARM_TOOLS = {
-    stm32msg.AI_GCC: 'GCC',
-    stm32msg.AI_IAR: 'IAR',
-    stm32msg.AI_MDK_5: 'AC5',
-    stm32msg.AI_MDK_6: 'AC6',
-    stm32msg.AI_HTC: 'HTC',
-    stm32msg.AI_GHS: 'GHS',
-}
-
-
-def _tools_desc(tools_id: int) -> str:
-    """Return short description of the associated tools"""  # noqa: DAR101,DAR201,DAR401
-    return _SUPPORTED_AI_ARM_TOOLS.get(tools_id, '<undef>')
-
-
-class AiRunTimeDecoder():
-    """Default decoder for generic AI RT"""
-    def __init__(self, rt_id: int = 0, name: str = 'undefined'):
-        self._rt_id: int = rt_id
-        self._name: str = name
-        self._config = {}
-
-    def set_rt_id(self, rt_id: int):
-        """set the full runtime id"""  # noqa: DAR101,DAR201,DAR401
-        self._rt_id = rt_id
-
-    @property
-    def compiler_id(self):
-        """Return compiler ID"""
-        # noqa: DAR101,DAR201,DAR401
-        return self._rt_id >> stm32msg.AI_TOOLS_POS & 0xFF
-
-    @property
-    def extra(self):
-        """Return extra info"""
-        # noqa: DAR101,DAR201,DAR401
-        return self._rt_id >> 24 & 0xFF
-
-    def _def_api_name(self):
-        """Return default (id=0) API name"""  # noqa: DAR101,DAR201,DAR401
-        return ''
-
-    @property
-    def api_id(self):
-        """Return api ID"""
-        # noqa: DAR101,DAR201,DAR401
-        return self._rt_id >> stm32msg.AI_RT_API_POS & 0xFF
-
-    @property
-    def api_desc(self):
-        """Return api desc"""
-        # noqa: DAR101,DAR201,DAR401
-        msg_ = self._def_api_name()
-        if self.api_id & stm32msg.AI_RT_API_ST_AI:
-            msg_ = 'st-ai'
-        if self.api_id & stm32msg.AI_RT_API_RELOC:
-            msg_ += '+reloc'
-        if self.api_id & stm32msg.AI_RT_API_LITE:
-            msg_ = '+lite'
-        return msg_
-
-    @property
-    def name(self):
-        """return name fo the RT decoder"""
-        # noqa: DAR101,DAR201,DAR401
-        return f'{self._name} ({self.api_desc} api)'
-
-    def has_params(self):
-        """Indicates if the size of the params is provided"""  # noqa: DAR101,DAR201,DAR401
-        return self.extra & 2 == 0
-
-    def has_activations(self):
-        """Indicates if the size of the activations is provided"""  # noqa: DAR101,DAR201,DAR401
-        return self.extra & 1 == 0
-
-    def has_macc(self):
-        """Indicates if the macc is provided"""  # noqa: DAR101,DAR201,DAR401
-        return self.extra & 4 == 0
-
-    def op_desc(self, _):
-        """return desc of the operator"""  # noqa: DAR101,DAR201,DAR401
-        return "undefined"
-
-    def op_type(self, op_type):
-        """return type of the operator"""  # noqa: DAR101,DAR201,DAR401
-        return op_type & 0x7FFF
-
-    def m_id(self, _):
-        """return index of the operator"""  # noqa: DAR101,DAR201,DAR401
-        return -1
-
-    def get_tag(self, idx_node, idx_tens, _):
-        """return associated tag of the operator"""  # noqa: DAR101,DAR201,DAR401
-        return f'N.{idx_node}.{idx_tens}'
-
-    def default_name_tensor(self, node_idx, tens_idx):
-        """return default name of the tensor"""  # noqa: DAR101,DAR201,DAR401
-        return f'ai_tens_n_{node_idx}_{tens_idx}'
-
-    def default_name_node(self, node_idx, _):
-        """return name of the operator"""  # noqa: DAR101,DAR201,DAR401
-        return f'ai_node_{node_idx}'
-
-    def counter_decode(self, counter_type, counters):
-        """return perf counters"""  # noqa: DAR101,DAR201,DAR401
-        cts = []
-        type_ = counter_type >> stm32msg.COUNTER_FMT_POS & stm32msg.COUNTER_FMT_MASK
-        if type_ == stm32msg.COUNTER_FMT_64B:
-            for idx in range(len(counters) // 2):
-                c_v = counters[idx * 2] | counters[idx * 2 + 1] << 32
-                cts.append(c_v)
-        elif type_ == stm32msg.COUNTER_FMT_32B:
-            for c_v in counters:
-                cts.append(c_v)
-        return cts
-
-    def _counter_desc(self, _):
-        """return default short description of the counter"""  # noqa: DAR101,DAR201,DAR401
-        return "counter"
-
-    def counter_desc(self, counter_type):
-        """return short description of the counter"""  # noqa: DAR101,DAR201,DAR401
-        type_ = counter_type & stm32msg.COUNTER_TYPE_MASK
-        if type_ == stm32msg.COUNTER_TYPE_CPU:
-            return "CPU cycles"
-        return self._counter_desc(counter_type)
-
-    def _extract_runtime_desc(self, rt_desc: str, rt_ver: Tuple[int]):
-        """Return tuple with extracted desc_, build and version"""  # noqa: DAR101,DAR201,DAR401
-        rt_ver_ = '.'.join([str(v_) for v_ in _to_version(rt_ver)])
-        desc_ = rt_desc.split()
-        rt_build_ = ''
-        rt_desc_ = rt_desc
-        if desc_ and desc_[-1]:
-            try:
-                rt_build_ = '-' + hex(int(desc_[-1], 16)).lower()
-                rt_build_ = rt_build_.replace('0x', '')
-                rt_desc_ = ' '.join(desc_[:-1])
-            except ValueError:
-                rt_build_ = ''
-        return rt_desc_, rt_build_, rt_ver_
-
-    def runtime_desc(self, rt_desc: str, rt_ver: Tuple[int]):
-        """Return description of runtime lib"""  # noqa: DAR101,DAR201,DAR401
-        compiler_ = _tools_desc(self.compiler_id)
-        desc_, build_, ver_ = self._extract_runtime_desc(rt_desc, rt_ver)
-        return f'v{ver_}{build_} compiled with {desc_} ({compiler_})'
-
-    def build_option_parameter(self, user_options: int = 0, sample_idx: int = -1):
-        """Build the 'option' parameter (run command, default)"""
-        param_option = 1 if (sample_idx >= 0 and sample_idx == 0) else 0
-        param_option |= (user_options << 8)
-        return param_option
-
-    def __str__(self) -> str:
-        """."""
-        desc_ = f'RT_DECODER: {self.name}, id=0x{self._rt_id:x}, compiler={_tools_desc(self.compiler_id)}'
-        desc_ += f', act={self.has_activations()}, params={self.has_params()}, macc={self.has_macc()}'
-        return desc_
-
-
-class AiRtStmAiDecoder(AiRunTimeDecoder):
-    """Decoder for generic/legacy STM.AI RT"""
-
-    def _def_api_name(self):
-        """Return default (id=0) API name"""  # noqa: DAR101,DAR201,DAR401
-        return 'legacy'
-
-    def op_desc(self, layer_type):
-        return stm_ai_node_type_to_str(layer_type & 0x7FFF)
-
-    def m_id(self, m_id):
-        return m_id
-
-
-class AiRtTFLMDecoder(AiRunTimeDecoder):
-    """Decoder for generic TFLM RT"""
-
-    def _def_api_name(self):
-        """Return default (id=0) API name"""  # noqa: DAR101,DAR201,DAR401
-        return 'tflm'
-
-    def op_desc(self, layer_type):
-        return tflm_node_type_to_str(layer_type & 0x7FFF)
-
-    def default_name_tensor(self, node_idx, tens_idx):
-        return f'tflm_tens_n_{node_idx}_{tens_idx}'
-
-    def runtime_desc(self, rt_desc: str, rt_ver: Tuple[int]):
-        """Return description of runtime lib"""  # noqa: DAR101,DAR201,DAR401
-        compiler_ = _tools_desc(self.compiler_id)
-        desc_, build_, ver_ = self._extract_runtime_desc(rt_desc, rt_ver)
-        return f'v{ver_}{build_} from {desc_} ({compiler_})'
-
-
-class AiRtSTNeuralARTDecoder(AiRunTimeDecoder):
-    """Decoder for generic STNeuralART RT"""
-
-    def _def_api_name(self):
-        return 'LL_ATON'
-
-    def op_desc(self, layer_type):
-        return st_neural_art_node_type_to_str(layer_type & 0x7FFF)
-
-    def default_name_tensor(self, node_idx, tens_idx):
-        return f'aton_tens_n_{node_idx}_{tens_idx}'
-
-    def default_name_node(self, _, m_id):
-        num_ = m_id & 0xFFFF
-        num_last_ = m_id >> 16
-        if num_last_ & 0x8000:
-            return f'EpochBlock_{num_} ({0xFFFF - num_last_ + 1})'
-        if num_ != num_last_:
-            return f'EpochBlock_{num_} -> {num_last_}'
-        return f'EpochBlock_{num_}'
-
-    def m_id(self, _):
-        return '-'  # '{}.{}'.format(m_id & 0xFFFF, m_id >> 16)
-
-    def get_tag(self, _, idx_tens, m_id):
-        return f'E.{m_id & 0xFFFF}.{idx_tens}'
-
-    def _counter_desc(self, counter_type):
-        """return default short description of the counter"""  # noqa: DAR101,DAR201,DAR401
-        return f'NPU counters {counter_type}'
-
-    def runtime_desc(self, rt_desc: str, rt_ver: Tuple[int]):
-        """Return description of runtime lib"""  # noqa: DAR101,DAR201,DAR401
-        compiler_ = _tools_desc(self.compiler_id)
-        desc_, build_, ver_ = self._extract_runtime_desc(rt_desc, rt_ver)
-        return f'{desc_} (optimized SW lib v{ver_}{build_} {compiler_})'
+__version__ = '2.2'
+# mypy: disable-error-code=attr-defined
 
 
 _SUPPORTED_AI_RT = {
-    stm32msg.AI_RT_STM_AI: AiRtStmAiDecoder(stm32msg.AI_RT_STM_AI, RT_ST_AI_NAME),
-    stm32msg.AI_RT_TFLM: AiRtTFLMDecoder(stm32msg.AI_RT_TFLM, 'TFLM'),
-    stm32msg.AI_RT_TVM: AiRunTimeDecoder(stm32msg.AI_RT_TVM, 'TVM'),
-    stm32msg.AI_RT_ATONN: AiRtSTNeuralARTDecoder(stm32msg.AI_RT_ATONN, 'ST Neural ART'),
-    stm32msg.AI_RT_GLOW: AiRunTimeDecoder(stm32msg.AI_RT_GLOW, 'GLOW'),
-    stm32msg.AI_RT_STM_AI_RELOC: AiRtStmAiDecoder(stm32msg.AI_RT_STM_AI_RELOC, RT_ST_AI_NAME + '/RELOC')
+    stm32msg.AI_RT_STM_AI: StaiPbRuntimeDecoder(),
+    stm32msg.AI_RT_TFLM: TflmPbRuntimeDecoder(),
+    stm32msg.AI_RT_ATONN: STNeuralARTPbRuntimeDecoder(),
+    stm32msg.AI_RT_TVM: TvmPbRuntimeDecoder(),
+    stm32msg.AI_RT_GLOW: GlowPbRuntimeDecoder(),
+    stm32msg.AI_RT_STM_AI_RELOC: RelocStaiPbRuntimeDecoder()
 }
 
 
-def op_type_to_str(op_type, rt_decoder=None):
+def _create_rt_decoder(rt_id: int) -> PbRuntimeDecoder:
+    """Return RT decoder for a given RunTime"""  # noqa: DAR101,DAR201,DAR401
+    decoder = _SUPPORTED_AI_RT.get(rt_id & 0xFF, PbRuntimeDecoder())
+    decoder.set_rt_id(rt_id)
+    return decoder
+
+
+def _create_device_decoder(sys_info_msg) -> PbDeviceDecoder:
+    """Create DEVICE decoder object for a given Device ID"""  # noqa: DAR101,DAR201,DAR401
+    if Stm32aPbDeviceDecoder.is_valid_device_id(sys_info_msg.devid):
+        return Stm32aPbDeviceDecoder(sys_info_msg)
+    if StellarPbDeviceDecoder.is_valid_device_id(sys_info_msg.devid):
+        return StellarPbDeviceDecoder(sys_info_msg)
+    if Stm32PbDeviceDecoder.is_valid_device_id(sys_info_msg.devid):
+        return Stm32PbDeviceDecoder(sys_info_msg)
+    return PbDeviceDecoder(sys_info_msg)
+
+
+def _op_type_to_str(op_type, rt_decoder: Optional[PbRuntimeDecoder] = None):
     """Decode operator type field from aiOperatorMsg"""  # noqa: DAR101,DAR201,DAR401
     flags = op_type >> stm32msg.OPERATOR_FLAG_POS
-    res = []
+    res: Union[List[str], str] = []
     if flags == stm32msg.OPERATOR_FLAG_NONE:
         res.append('NONE')
     if flags & stm32msg.OPERATOR_FLAG_INTERNAL == stm32msg.OPERATOR_FLAG_INTERNAL:
@@ -295,12 +84,12 @@ def op_type_to_str(op_type, rt_decoder=None):
         res.append('WITHOUT_TENSOR')
     res = '|'.join(res)
     res = f'{hex(op_type)}/' + res
-    if isinstance(rt_decoder, AiRunTimeDecoder):
+    if 'NONE' not in res and isinstance(rt_decoder, PbRuntimeDecoder):
         res = res + f',"{rt_decoder.op_desc(op_type)}"'
     return res
 
 
-def op_msg_to_str(op_msg, rt_decoder):
+def _op_msg_to_str(op_msg, rt_decoder: PbRuntimeDecoder):
     """."""  # noqa: DAR101,DAR201,DAR401
     msg_fmt_ = ' name="{}" counters=\"{}\"{} dur={:.3f}ms id={}.{} type={}'
     counter_type_ = rt_decoder.counter_desc(op_msg.counter_type)
@@ -309,116 +98,7 @@ def op_msg_to_str(op_msg, rt_decoder):
     sub_id = -(0xFFFF - sub_id + 1) if sub_id & 0x8000 else sub_id
     return msg_fmt_.format(op_msg.name, counter_type_, counters_,
                            op_msg.duration, op_msg.id & 0xFFFF, sub_id,  # op_msg.id >> 16,
-                           op_type_to_str(op_msg.type, rt_decoder))
-
-
-def _get_rt_decoder(rt_id: int) -> AiRunTimeDecoder:
-    """Return RT decoder for a given RunTime"""  # noqa: DAR101,DAR201,DAR401
-    decoder = _SUPPORTED_AI_RT.get(rt_id & 0xFF, AiRunTimeDecoder())
-    decoder.set_rt_id(rt_id)
-    return decoder
-
-
-class DeviceDecoder():
-    """Default decoder for generic device"""
-    def __init__(self, sys_info_msg):
-        self._sys_info_msg = sys_info_msg
-        self._config = {}
-        self._s_msgs = []
-
-    def _is_stellar_family(self):
-        """Return true if the device ID is in the stellar family"""
-        # SR5E1, SR6P3, SR6P6, SR6P7, SR6G3 
-        # SR6G6, SR6G7, SR6P7G7, SR6P3E
-        stellar_ids = {
-            0x2511, 0x2643, 0x2646, 0x2647, 0x2633,
-            0x2636, 0x2637, 0x2A47, 0x2663
-        }
-        return self.get_dev_id() in stellar_ids
-
-    def _is_stm32_npu(self):
-        """."""
-        return self.get_dev_id() in [0x486, 0x47B] # 0x486: N6 / 0x47B: H7P
-
-    def _is_stellar_npu(self):
-        """."""
-        return self.get_dev_id() in [0x2663] # 0x2663: P3E
-
-    def family(self) -> str:
-        """Return family description"""  # noqa: DAR101,DAR201,DAR401
-        return 'stellar' if self._is_stellar_family() else 'stm32'
-
-    def get_dev_id(self) -> int:
-        """Return device ID value"""  # noqa: DAR101,DAR201,DAR401
-        return self._sys_info_msg.devid
-
-    def get_sys_clk(self) -> int:
-        """Return sys/mcu clock value (Hertz)"""  # noqa: DAR101,DAR201,DAR401
-        return self._sys_info_msg.sclock
-
-    def get_bus_clk(self) -> int:
-        """Return main bus clock value (Hertz)"""  # noqa: DAR101,DAR201,DAR401
-        return self._sys_info_msg.hclock
-
-    def get_dev_id_str(self) -> str:
-        """Return short desc of the associated device ID"""  # noqa: DAR101,DAR201,DAR401
-        return stm32_id_to_str(self.get_dev_id())
-
-    def get_attrs(self) -> List[str]:
-        """Return the device settings"""  # noqa: DAR101,DAR201,DAR401
-        attrs_ = stm32_attr_config(self._sys_info_msg.cache)
-        if self._is_stm32_npu() or self._is_stellar_npu() and self._config:
-            npu_cache = int(self._config.get('npu_cache', '0'))
-            attrs_.append(f'npu_cache={npu_cache}')
-            for key, val in self._config.items():
-                if 'freq' in key:
-                    attrs_.append(f'{key}={int(int(val) / 1000000)}MHz')
-        elif self._is_stm32_npu() or self._is_stellar_npu() and hasattr(self._sys_info_msg, 'extra'):
-            attrs_.append(f'npu_freq={int(self._sys_info_msg.extra[1] / 1000000)}MHz')
-            attrs_.append(f'nic_freq={int(self._sys_info_msg.extra[2] / 1000000)}MHz')
-        return attrs_
-
-    def get_runtime_mode(self) -> str:
-        """Return a short description of the used run-time"""  # noqa: DAR101,DAR201,DAR401
-        return "bare-metal"
-
-    def get_desc(self) -> str:
-        """Return short description of the device settings"""  # noqa: DAR101,DAR201,DAR401
-        desc_ = self.family() + ' family - '
-        if self.family() == 'stellar':
-            desc_ += stellar_id_to_str(self.get_dev_id())
-        else:
-            desc_ += stm32_id_to_str(self.get_dev_id())
-        desc_ += f' @{self._sys_info_msg.sclock / 1000000:.0f}/'
-        desc_ += f'{self._sys_info_msg.hclock / 1000000:.0f}MHz'
-        return desc_
-
-    def set_device_extra(self, s_msgs: List[str]):
-        """Save the config info from the 's:' message"""
-        self._s_msgs = [msg_.replace('s:config:','') for msg_ in s_msgs]
-        self._s_msgs.append(f'dev_family:{self.family()}')
-        if self.family() == 'stellar':
-            self._s_msgs.append(f'dev_desc:{stellar_id_to_str(self.get_dev_id())}')
-        else:
-            self._s_msgs.append(f'dev_desc:{stm32_id_to_str(self.get_dev_id())}')
-        for s_msg_ in s_msgs:
-            tokens_ = s_msg_.split(':')
-            if len(tokens_) > 3 and tokens_[0] == 's' and tokens_[1] == 'config':
-                self._config[tokens_[2]] = ':'.join(tokens_[3:])
-
-    def get_device_extra(self):
-        """Return device config ('s:' message format)"""
-        return self._s_msgs
-
-    def __str__(self) -> str:
-        """."""
-        desc_ = f'DEV_DECODER: {self.get_desc()}, {self.get_attrs()}'
-        return desc_
-
-
-def _get_device_decoder(sys_info_msg):
-    """Return DEVICE decoder object for a given Device ID"""  # noqa: DAR101,DAR201,DAR401
-    return DeviceDecoder(sys_info_msg)
+                           _op_type_to_str(op_msg.type, rt_decoder))
 
 
 def _get_shape_from_msg(msg):
@@ -532,8 +212,8 @@ def _decode_tensor_msg(msg, name, tag):
 
     if not data.datas or (tensor_msg.desc.flags & stm32msg.TENSOR_FLAG_NO_DATA):
         return np.array([], dtype=dt_), io_tensor, is_last
-    # mutable_arr = np.frombuffer(bytearray(data.datas), dtype=dt_)
-    mutable_arr = np.fromstring(data.datas, dtype=dt_)
+    mutable_arr = np.frombuffer(bytearray(data.datas), dtype=dt_)
+    # mutable_arr = np.fromstring(data.datas, dtype=dt_)
 
     return np.reshape(mutable_arr, c_shape), io_tensor, is_last
 
@@ -573,11 +253,11 @@ class AiPbMsg(AiRunnerDriver):
         self._packet_in_size = stm32msg.IO_IN_PACKET_SIZE
         super(AiPbMsg, self).__init__(parent)
         self._io_drv.set_parent(self)
-        msg_ = f'creating {self} (v{__version__})'
+        msg_ = f'creating driver {self} (v{__version__})'
         self._logger.debug(msg_)
-        msg_ = f'creating {self._io_drv}'
+        msg_ = f'creating IO driver {self._io_drv}'
         self._logger.debug(msg_)
-        self._target_msg: List[str] = []  # used to store the 's:' from target
+        self._s_msgs: List[str] = []  # used to store the 's:' from target
 
     @property
     def is_connected(self):
@@ -587,7 +267,7 @@ class AiPbMsg(AiRunnerDriver):
         """Connect to the st.ai run-time"""  # noqa: DAR101,DAR201,DAR401
         if self._io_drv.is_connected:
             self._logger.debug("driver is already connected..")
-            return False
+            return True
         return self._io_drv.connect(desc, logger=self._logger, **kwargs)
 
     @property
@@ -609,7 +289,17 @@ class AiPbMsg(AiRunnerDriver):
             return cap_
         return []
 
-    def disconnect(self):
+    def on_close(self):
+        """Callback function called when the io driver is closed"""  # noqa: DAR101,DAR201,DAR401
+        if not self._io_drv.is_connected:
+            self._logger.debug("driver is not connected..")
+            return
+        self._cmd_disconnect()
+
+    def disconnect(self) -> None:
+        if not self._io_drv.is_connected:
+            self._logger.debug("driver %s is not connected.." % self)
+            return
         self._models = dict()
         self._sys_info = None
         self._sync = None
@@ -622,13 +312,13 @@ class AiPbMsg(AiRunnerDriver):
         io_drv_ = self._io_drv.short_desc(False)
         return f'Proto-buffer driver v{__version__} (msg v{msg_ver_}) ({io_drv_})'
 
-    def _log_msg(self, msg_, desc_):
-        """Helper fct to log a PB msg"""
+    def _log_msg(self, msg_, desc_: str = ''):
+        """Helper fct to log a PB msg"""  # noqa: DAR101,DAR201,DAR401
 
-        self._logger.debug('-> [%s msg]', desc_)
-        for line_ in str(msg_).splitlines():
-            self._logger.debug(line_)
-        self._logger.debug('<- [%s msg]', desc_)
+        name_ = msg_.__class__.__name__ if not desc_ else desc_
+        self._logger.debug('-> [PB msg: %s]', name_)
+        self._logger.debug(msg_)
+        self._logger.debug('<- [PB msg: %s]', name_)
 
     def _waiting_io_ack(self, timeout):
         """Wait a ack"""  # noqa: DAR101,DAR201,DAR401
@@ -750,13 +440,14 @@ class AiPbMsg(AiRunnerDriver):
         """Process a log message from a device"""  # noqa: DAR101,DAR201,DAR401
         if resp.WhichOneof('payload') == 'log':
             self._send_ack()
-            cur_lvl = get_log_level(self._logger)
+            cur_lvl = self._logger.getEffectiveLevel()
             msg_lvl = int(resp.log.level)
-            if resp.log.str.startswith('s:'):
-                self._target_msg.append(resp.log.str)
-            if resp.log.str.startswith('s:') and cur_lvl > logging.DEBUG:
-                msg_lvl = 2
-            msg = f'[TARGET:{resp.log.level}] {resp.log.str}'
+            tgt_msg_ = resp.log.str.strip()
+            if tgt_msg_.startswith('s:'):
+                self._s_msgs.append(tgt_msg_)
+                if cur_lvl > logging.DEBUG:
+                    msg_lvl = 2
+            msg = f'[TARGET:{resp.log.level}] {tgt_msg_}'
             if msg_lvl < 2:
                 self._logger.info(msg)
             elif msg_lvl == 2:
@@ -816,7 +507,7 @@ class AiPbMsg(AiRunnerDriver):
         self._send_request(stm32msg.CMD_DISCONNECT)
         self._packet_in_size = stm32msg.IO_IN_PACKET_SIZE
         self._packet_out_size = stm32msg.IO_OUT_PACKET_SIZE
-        self._logger.debug('disconnect PB command sent..')
+        self._logger.debug('sending disconnect PB command..')
 
     def _cmd_model_info(self, timeout, param=0):
         """NETWORK_INFO command"""  # noqa: DAR101,DAR201,DAR401
@@ -826,7 +517,7 @@ class AiPbMsg(AiRunnerDriver):
             return resp.minfo
         elif resp.WhichOneof('payload') == 'ack':
             if resp.ack.error == stm32msg.E_GENERIC:
-                rt_id_str = _get_rt_decoder(self._sync.rtid).name
+                rt_id_str = _create_rt_decoder(self._sync.rtid).name
                 raise InvalidModelError('Model for {} is not initialized ({})'.format(
                     param, rt_id_str))
         return None
@@ -860,7 +551,7 @@ class AiPbMsg(AiRunnerDriver):
         return resp
 
     def _get_protocol_version(self):
-        """Return tuple with PB protocol version"""
+        """Return tuple with PB protocol version"""  # noqa: DAR101,DAR201,DAR401
         if self._sync is None:
             return 0, 0
         return self._sync.version >> 8, self._sync.version & 0xFF
@@ -924,7 +615,7 @@ class AiPbMsg(AiRunnerDriver):
         """"Indicate if the connection is always alive"""  # noqa: DAR101,DAR201,DAR401
         try:
             self._sync = self._cmd_sync(timeout)
-            self._log_msg(self._sync, 'sync')
+            self._log_msg(self._sync)
             pb_vers_ = self._get_protocol_version()
             self._logger.debug('CMD_SYNC v%s.%s', pb_vers_[0], pb_vers_[1])
         except (AiRunnerError, TimeoutError) as exc_:
@@ -932,36 +623,36 @@ class AiPbMsg(AiRunnerDriver):
             return False
         return self._protocol_is_supported()
 
-    def _to_device(self, dev_decoder):
+    def _to_device(self, dev_decoder: PbDeviceDecoder):
         """Return a dict with the device settings"""  # noqa: DAR101,DAR201,DAR401
         return {
-            'dev_type': dev_decoder.family(),
+            'dev_type': dev_decoder.family,
             'desc': dev_decoder.get_desc(),
-            'dev_id': dev_decoder.get_dev_id(),
-            'system': dev_decoder.get_runtime_mode(),
-            'sys_clock': dev_decoder.get_sys_clk(),
-            'bus_clock': dev_decoder.get_bus_clk(),
-            'attrs': dev_decoder.get_attrs(),
-            'extra': dev_decoder.get_device_extra()
+            'dev_id': dev_decoder.dev_id,
+            'system': dev_decoder.arch_family,
+            'sys_clock': dev_decoder.sys_clk,
+            'bus_clock': dev_decoder.bus_clk,
+            'attrs': dev_decoder.attrs(),
+            'extra': dev_decoder.extras()
         }
 
-    def _to_runtime(self, model_info, rt_decoder):
+    def _to_runtime(self, model_info, rt_decoder: PbRuntimeDecoder):
         """Return a dict with the runtime attributes"""  # noqa: DAR101,DAR201,DAR401
         return {
             'protocol': self.short_desc(),
             'name': rt_decoder.name,
             'rt_lib_desc': rt_decoder.runtime_desc(model_info.runtime_desc,
                                                    model_info.runtime_version),
-            'compiler': _tools_desc(rt_decoder.compiler_id),
-            'version': _to_version(model_info.runtime_version),
+            'compiler': rt_decoder.compiler_desc,
+            'version': to_version(model_info.runtime_version),
             'capabilities': self.capabilities,
-            'tools_version': _to_version(model_info.tool_version),
+            'tools_version': to_version(model_info.tool_version),
         }
 
     def _model_to_dict(self, model):
         """Return a dict with the network info"""  # noqa: DAR101,DAR201,DAR401
         model_info = model['info']
-        rt_decoder_ =  model['rt_decoder']
+        rt_decoder_ = model['rt_decoder']
         dev_decoder_ = model['dev_decoder']
         params_size_ = sum([p.size for p in model_info.params])
         acts_size_ = sum([p.size for p in model_info.activations])
@@ -1007,13 +698,17 @@ class AiPbMsg(AiRunnerDriver):
                 tag = f'{ptag}.{idx}'
                 items.append(_tensor_to_io_tensor(desc, f'{prefix}_{idx + 1}', tag))
             return items
-        rt_decoder_ = _get_rt_decoder(model_info_msg.rtid)
-        dev_decoder_ = _get_device_decoder(self._sys_info)
-        dev_decoder_.set_device_extra(self._target_msg)
-        self._logger.debug(str(rt_decoder_))
-        self._logger.debug(str(dev_decoder_))
+        rt_decoder_: PbRuntimeDecoder = _create_rt_decoder(model_info_msg.rtid)
+        dev_decoder_: PbDeviceDecoder = _create_device_decoder(self._sys_info)
+        dev_decoder_.update(self._s_msgs)
+        if self._logger.isEnabledFor(logging.DEBUG):
+            import pprint  # # pylint: disable=import-outside-toplevel
+            self._logger.debug(f'-> c-model: \'{model_info_msg.name}\'')
+            self._logger.debug(f'RT decoder\n{pprint.pformat(rt_decoder_.to_dict())}')
+            self._logger.debug(f'DEV decoder\n{pprint.pformat(dev_decoder_.to_dict())}')
+            self._logger.debug('<-')
         self._models[model_info_msg.name] = {
-            'info': model_info_msg,
+            'info': deepcopy(model_info_msg),
             'tens_inputs': _build_io_tensor_list(model_info_msg.inputs, 'input', 'I'),
             'tens_outputs': _build_io_tensor_list(model_info_msg.outputs, 'output', 'O'),
             'tens_activations': _build_io_tensor_list(model_info_msg.activations, 'act', 'A'),
@@ -1033,15 +728,15 @@ class AiPbMsg(AiRunnerDriver):
 
         if self._sys_info is None:
             self._sys_info = self._cmd_sys_info(timeout=500)
-        self._log_msg(self._sys_info, 'sys_info')
+        self._log_msg(self._sys_info)
         self._logger.debug('set packet size to %d/%d bytes', self._packet_in_size,
                            self._packet_out_size)
 
         while cont:
-            self._target_msg = []  # reset buffer to store the 's:' message from target
+            self._s_msgs = []  # reset buffer to store the 's:' message from target
             n_info = self._cmd_model_info(timeout=5000, param=param)
             if n_info is not None:
-                self._log_msg(n_info, 'model_info')
+                self._log_msg(n_info)
             if n_info is not None:
                 name = self._register_model(n_info)
                 msg = f'discover() found="{name}"'
@@ -1058,7 +753,7 @@ class AiPbMsg(AiRunnerDriver):
         idx_node = 0
         duration = 0.0
         req_state = stm32msg.S_PROCESSING
-        self._target_msg = []
+        self._s_msgs = []
 
         while True:  # to iterate on the internal operators
             self._logger.debug('-' * 40)
@@ -1075,7 +770,7 @@ class AiPbMsg(AiRunnerDriver):
             node_name = cur_op.name if cur_op.name else rt_decoder.default_name_node(idx_node, cur_op.id)
             self._logger.debug(f'INTERNAL OPERATOR (idx={idx_node}, name={node_name})')
             # self._logger.debug('{}'.format(cur_op))
-            self._logger.debug(op_msg_to_str(cur_op, rt_decoder))
+            self._logger.debug(_op_msg_to_str(cur_op, rt_decoder))
             counters_ = rt_decoder.counter_decode(cur_op.counter_type, resp.op.counters)
 
             idx_tens = 0
@@ -1113,7 +808,7 @@ class AiPbMsg(AiRunnerDriver):
 
             if profiler:
                 duration += cur_op.duration
-                self._target_msg = [v_.replace('s:node:','') for v_ in self._target_msg]
+                self._s_msgs = [v_.replace('s:node:', '') for v_ in self._s_msgs]
                 if idx_node >= len(profiler['c_nodes']):
                     item = {
                         'name': cur_op.name if cur_op.name else rt_decoder.default_name_node(idx_node, cur_op.id),
@@ -1131,7 +826,7 @@ class AiPbMsg(AiRunnerDriver):
                         'zero_point': zeropoints,
                         'io_tensors': io_tensors,
                         'data': features if features is not None else None,
-                        'extra': [self._target_msg]
+                        'extra': [self._s_msgs]
                     }
                     profiler['c_nodes'].append(item)
                 else:
@@ -1140,8 +835,8 @@ class AiPbMsg(AiRunnerDriver):
                     item['counters']['values'].append(counters_)
                     for idx, _ in enumerate(features):
                         item['data'][idx] = np.append(item['data'][idx], features[idx], axis=0)
-                    item['extra'].append(self._target_msg)
-                self._target_msg = []
+                    item['extra'].append(self._s_msgs)
+                self._s_msgs = []
 
             if callback:
                 callback.on_node_end(idx_node,
@@ -1175,9 +870,9 @@ class AiPbMsg(AiRunnerDriver):
 
         model = self._models[name]
 
-        rt_decoder = model['rt_decoder']
+        rt_decoder: PbRuntimeDecoder = model['rt_decoder']
         profiler = kwargs.pop('profiler', None)
-        mode = kwargs.pop('mode', AiRunner.Mode.IO_ONLY)
+        mode: AiRunner.Mode = kwargs.pop('mode', AiRunner.Mode.IO_ONLY)
         callback = kwargs.pop('callback', None)
         sample_idx = kwargs.pop('sample_idx', -1)
         option = kwargs.pop('option', 0)
@@ -1188,7 +883,7 @@ class AiPbMsg(AiRunnerDriver):
         if mode & AiRunner.Mode.PER_LAYER_WITH_DATA:
             param |= stm32msg.P_RUN_MODE_PER_LAYER_WITH_DATA
 
-        if (mode & AiRunner.Mode.CONST_VALUE) or (mode & AiRunner.Mode.FIXED_INPUT):
+        if mode & AiRunner.Mode.CONST_VALUE:
             param |= stm32msg.P_RUN_CONF_CONST_VALUE
         if mode & AiRunner.Mode.DEBUG:
             param |= stm32msg.P_RUN_CONF_DEBUG
@@ -1207,7 +902,7 @@ class AiPbMsg(AiRunnerDriver):
         self._logger.debug(f'-> Requested RUN mode: {mode} (param={bin(param)}, option={hex(option)})')
 
         s_outputs = []
-        self._target_msg = []
+        self._s_msgs = []
 
         # start a RUN task
         self._cmd_run(timeout=1000, c_name=name, param=param, opt=option)
@@ -1239,7 +934,7 @@ class AiPbMsg(AiRunnerDriver):
             resp = self._waiting_answer(msg_type='op', timeout=50000, state=stm32msg.S_PROCESSING)
         # self._send_ack()
         self._logger.debug('INFERENCE DONE')
-        self._logger.debug(op_msg_to_str(resp.op, model['rt_decoder']))
+        self._logger.debug(_op_msg_to_str(resp.op, model['rt_decoder']))
         counter_type_ = model['rt_decoder'].counter_desc(resp.op.counter_type)
         counters_ = model['rt_decoder'].counter_decode(resp.op.counter_type, resp.op.counters)
 
@@ -1269,6 +964,8 @@ class AiPbMsg(AiRunnerDriver):
         if profiler:
             profiler['debug']['exec_times'].append(inference_dur)
             if mode & (AiRunner.Mode.PER_LAYER | AiRunner.Mode.PER_LAYER_WITH_DATA):
+                if len(profiler['c_durations']) != len(profiler['debug']['exec_times']):
+                    profiler['c_durations'].append(inference_dur)
                 dur = profiler['c_durations'][-1]
             else:
                 dur = inference_dur
@@ -1363,7 +1060,7 @@ class AiPbMsg(AiRunnerDriver):
             while pw_data:
                 w_size += len(pw_data)
                 hash_ = bsdchecksum(pw_data)
-                resp = self._send_data(pw_data, addr=addr, is_last=(w_size == size))
+                resp = self._send_data(pw_data, addr=addr, is_last=w_size == size)
                 bsd = resp.ack.param
                 self._logger.debug('writing data @{}/{} bsd={}'.format(hex(addr), len(pw_data), bsd))
                 if hash_ != bsd:

@@ -3,7 +3,13 @@ operation_mode:  benchmarking
 model: 
    framework: torch
    model_type: ssd
-   model_path: #path to onnx model
+   model_name: "ssd_mobilenetv1_pt"
+   width_mult: 1.0
+   pretrained: true
+   pretrained_dataset_name: voc
+   input_shape: [3, 300, 300]
+   num_classes: 20 # number of classes 
+   model_precision: w8a8_ptq
 
 dataset:
   format : 'voc'
@@ -20,15 +26,15 @@ tools:
    stedgeai:
       optimization: balanced
       on_cloud: True
-      path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-   path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking:
    board: STM32N6570-DK
 
 mlflow:
-   uri: ./pt/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -8,6 +8,7 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 import os
+import warnings
 import numpy as np
 import onnx
 import math
@@ -20,11 +21,11 @@ from onnxruntime.quantization.qdq_loss_debug import (collect_activations, comput
 from onnxruntime import set_default_logger_severity
 
 from .quant_utils import define_extra_options, update_bit_width, count_weights
-from .onnx_quantizer import ImageDataReader
+#from .onnx_quantizer import DataReader
 from common.utils import log_to_file, tf_dataset_to_np_array
 
 
-def tensors_inspection(cfg, float_model_path, quantized_model_path, insp_set, threshold_weights, threshold_activation,
+def tensors_inspection(cfg, float_model_path, quantized_model_path, insp_set, threshold_weights, threshold_activation, data_reader_cls,
                        output_dir):
     """
         Uses onnx-runtime debug functions to inspect impact of quantization on model tensors.
@@ -76,13 +77,18 @@ def tensors_inspection(cfg, float_model_path, quantized_model_path, insp_set, th
     if cfg.model.framework == "tf":
         # Convert the tf dataset to NumPy array as dataloader was based on TF framework
         data, labels = tf_dataset_to_np_array(insp_set, nchw=True)
-    input_data_reader = ImageDataReader(quantization_samples=data, model_path=float_model_path)
+    elif cfg.model.framework == "torch":
+        data = insp_set
+    
+    input_data_reader = data_reader_cls(quantization_samples=data, model_path=float_model_path)        
+    #input_data_reader = DataReader(quantization_samples=data, model_path=float_model_path)
     float_activations = collect_activations(aug_float_model_path, input_data_reader)
     input_data_reader.rewind()
     qdq_activations = collect_activations(aug_qdq_model_path, input_data_reader)
 
     # activation inspections
     act_matching = create_activation_matching(qdq_activations, float_activations)
+    act_matching = _post_process_activation_matching(act_matching)
     act_error = compute_activation_error(act_matching)
     list_snr_activations = []
     for k, v in act_error.items():
@@ -97,8 +103,9 @@ def tensors_inspection(cfg, float_model_path, quantized_model_path, insp_set, th
     if threshold_activation:
         list_snr_activations = list_snr_activations[0:threshold_activation]
     selected_act_tensors_names = [x[0] for x in list_snr_activations]
+    selected_act_SNR = [x[1] for x in list_snr_activations]
 
-    return selected_w_tensors_names, selected_act_tensors_names, axis_per_channel_list
+    return selected_w_tensors_names, selected_act_tensors_names, selected_act_SNR, axis_per_channel_list
 
 
 def _my_compute_signal_to_quantization_noise_ratio(x, y) -> float:
@@ -289,3 +296,20 @@ def onnx_tensor_names(onnx_model_path_flp, onnx_model_path_quant, layer_rank):
 
     return w_tensor_names_quant, axis_list
 
+
+def _post_process_activation_matching(act_matching):
+    """
+    Post-process the activation matching dictionary to ensure that each key contains all required sub-keys.
+    Args:
+        act_matching (dict): Dictionary containing activation matching information.
+    Returns:
+        dict: Processed activation matching dictionary with incomplete entries removed.
+    """
+    keys_to_remove = []
+    for key, value in act_matching.items():
+        if not all(k in value for k in ['pre_qdq', 'post_qdq', 'float']):
+            keys_to_remove.append(key)
+            print(f"[INFO] : Key '{key}' does not contain all required keys and will be removed from the SNR analysis.")
+    for key in keys_to_remove:
+        del act_matching[key]
+    return act_matching 

@@ -1,0 +1,32 @@
+operation_mode: deployment
+model:
+  model_type: deeplab
+  model_name: st_deeplabv3_mnv2_a050_s16_asppv2
+  input_shape: (3, 320, 320)
+  model_precision: w8a8_ptq
+dataset:
+  dataset_name: coco_voc
+  dataset_subsetname: person
+  class_names:
+  - background
+  - person
+preprocessing:
+  resizing:
+    interpolation: bilinear
+    aspect_ratio: crop
+  color_mode: rgb
+tools:
+  stedgeai:
+    optimization: balanced
+    on_cloud: false
+    path_to_stedgeai: C:/ST/STEdgeAI/4.0/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_1.17.0/STM32CubeIDE/stm32cubeide.exe
+deployment:
+  c_project_path: ../application_code/semantic_segmentation/STM32N6/
+  IDE: GCC
+  verbosity: 1
+  hardware_setup:
+    serie: STM32N6
+    board: STM32N6570-DK
+mlflow:
+  uri: ./experiments_outputs/mlruns

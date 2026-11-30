@@ -270,6 +270,7 @@ def create_quantization_dataset(args):
     
     # quantization_split defines the fraction of training data to use, e.g. 0.1 for 10%, default 1 i.e. 100%
     quantization_split = args.get("quantization_split", 1.0)
+    quantization_split = quantization_split if quantization_split is not None else 1.0
     if quantization_split == 1.0:
         LOGGER.info("100 percent data is being used for quantization")
 

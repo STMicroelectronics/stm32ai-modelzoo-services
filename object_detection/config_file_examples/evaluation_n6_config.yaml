@@ -1,24 +1,26 @@
 operation_mode: evaluation
 
 model:
-   model_path:  https://github.com/stm32-hotspot/ultralytics/raw/refs/heads/main/examples/YOLOv8-STEdgeAI/stedgeai_models/object_detection/yolov8n_256_quant_pc_uf_od_coco-person-st.tflite
    model_type: yolov8n
+   model_name: yolov8n
+   input_shape: [3, 256, 256]
+   model_precision: w8a8_ptq
+
+dataset:
+  format: darknet_yolo
+  dataset_name: coco
+  dataset_subsetname: person
+  class_names: [person]
+  test_images_path: /local/data/mini_od_person/test/images
+  test_annotations_path: /local/data/mini_od_person/test/annotations
 
 evaluation:
-  profile: profile_O3
+  profile: default
   input_type: uint8     # int8 / uint8 / float32
   output_type: int8     # int8 / uint8 / float32
   input_chpos: chlast   # chlast / chfirst
   output_chpos: chlast  # chlast / chfirst
   target: stedgeai_n6 # host, stedgeai_host, stedgeai_n6
-
-dataset:
-  format: tfs
-  dataset_name: coco
-  class_names: [person]
-  test_images_path: /local/data/mini_od_person/tfs/test/images
-  test_annotations_path: /local/data/mini_od_person/tfs/test/annotations
-
 
 preprocessing:
   rescaling: { scale: 1/255, offset: 0 }
@@ -36,11 +38,11 @@ postprocessing:
 
 tools:
    stedgeai:
-      path_to_stedgeai: C:/ST/STEdgeAI/4.0/Utilities/windows/stedgeai.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

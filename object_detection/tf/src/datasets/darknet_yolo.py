@@ -13,23 +13,20 @@ import tensorflow as tf
 from pathlib import Path
 from omegaconf import DictConfig
 from object_detection.tf.src.datasets.utils import compute_labels_stats, compute_class_stats, \
-                                        add_tfs_files_to_dataset, load_subset_dataloaders                   
+                                        load_darknet_samples, load_subset_dataloaders                   
 from munch import DefaultMunch
 
 def load_darknet_yolo_like(cfg: DictConfig,
                            image_size: tuple[int],
                            val_batch_size: int) -> dict:
     """
-    Load a Darknet YOLO-format dataset and create TFS files.
+    Load a Darknet YOLO-format dataset.
 
     This loader supports datasets where raw images remain in the source image directory/directories
     and YOLO .txt labels remain in the corresponding annotation directories.
 
-    The processing workflow is split-based:
-      - The .tfs files are generated in:
-          * raw_root/tfs_labels/train
-          * raw_root/tfs_labels/val
-          * raw_root/tfs_labels/test
+    The labels of each split (train, val, test) are parsed once and kept in memory,
+    they are fed to the data loaders without any intermediate file.
 
     Supported layouts:
       1) Separate images/annotations directories
@@ -40,26 +37,26 @@ def load_darknet_yolo_like(cfg: DictConfig,
           * train_images_path + train_annotations_path are required
           * optional explicit validation:
               - val_images_path + val_annotations_path
-          * TFS are generated in raw_root/tfs_labels/train and optionally raw_root/tfs_labels/val
+          * optional explicit test:
+              - test_images_path + test_annotations_path
 
       - Evaluation-only:
           * test_images_path + test_annotations_path are required
-          * TFS are generated in raw_root/tfs_labels/test
 
     Args:
         cfg (DictConfig): Configuration object containing dataset parameters including:
-            - dataset.format: "darknet_yolo" or "tfs"
+            - dataset.format: "darknet_yolo"
             - dataset.dataset_name: Dataset name <darknet_yolo>
             - dataset.class_names: List of class names to use
             - dataset.exclude_unlabeled: Whether to drop unlabeled samples
-            - dataset.max_detections: Maximum number of detections per image
+            - dataset.max_gt: Maximum number of ground-truth boxes kept per image
             - dataset.train_images_path: Path to training images
             - dataset.train_annotations_path: Path to training YOLO .txt labels
             - dataset.val_images_path: Path to validation images (optional)
             - dataset.val_annotations_path: Path to validation YOLO .txt labels (optional)
             - dataset.test_images_path: Path to test images (required for evaluation-only)
             - dataset.test_annotations_path: Path to test YOLO .txt labels (required for evaluation-only)
-            - dataset.validation_split: Ratio used when no explicit validation TFS folder is available
+            - dataset.validation_split: Ratio used when no explicit validation set is available
             - dataset.seed: Random seed
             - operation_mode: One of the supported modes or chains
             - quantization.operating_mode: Optional mode modifier
@@ -79,8 +76,8 @@ def load_darknet_yolo_like(cfg: DictConfig,
     mode_str = cfg.operation_mode.lower()
 
     mode_groups = DefaultMunch.fromDict({
-        "training": ["training", "chain_tqeb", "chain_tqe"],
-        "evaluation": ["evaluation", "chain_tqeb", "chain_tqe", "chain_eqe", "chain_eqeb"],
+        "training": ["training", "chain_tqeb", "chain_tqe", "model_search", "compression"],
+        "evaluation": ["evaluation", "chain_tqeb", "chain_tqe", "chain_eqe", "chain_eqeb", "model_search", "compression"],
         "quantization": ["quantization", "chain_tqeb", "chain_tqe", "chain_eqe", "chain_qb", "chain_eqeb", "chain_qd"],
         "benchmarking": ["benchmarking", "chain_tqeb", "chain_qb", "chain_eqeb"],
         "deployment": ["deployment", "chain_qd"],
@@ -88,19 +85,25 @@ def load_darknet_yolo_like(cfg: DictConfig,
         "compression": ["compression"],
     })
 
-    if getattr(cfg.quantization, "operating_mode", None) == "full_auto":
-        for item in ["quantization", "chain_qd", "chain_qb"]:
-            if item not in mode_groups.evaluation:
-                mode_groups.evaluation.append(item)
+    # Conditional addition based on cfg.quantization.operating_mode
+    operating_mode = getattr(cfg.quantization, "operating_mode", None)
+    
+    # Mapping of operating_mode prefix -> items to add to the "evaluation" group
+    operating_mode_additions = {
+        "full_auto": ["quantization", "chain_qd", "chain_qb"],
+        "calib_dataset_search": ["quantization"],
+    }
+    
+    if operating_mode is not None:
+        for mode_prefix, additional_items in operating_mode_additions.items():
+            if operating_mode.startswith(mode_prefix):
+                for item in additional_items:
+                    if item not in mode_groups.evaluation:
+                        mode_groups.evaluation.append(item)
+                break  # stop once a matching mode is found
 
     def is_mode_in_group(group_name: str) -> bool:
         return mode_str in mode_groups.get(group_name, [])
-    
-    def _derive_raw_root_from_path(path: str) -> str:
-        return os.path.dirname(os.path.abspath(path))
-
-    def _tfs_labels_dir(raw_root: str, split_name: str) -> str:
-        return os.path.join(raw_root, "tfs_labels", split_name)
 
     def _validate_dir(path: str, desc: str) -> None:
         if not path or not os.path.isdir(path):
@@ -117,7 +120,23 @@ def load_darknet_yolo_like(cfg: DictConfig,
     dataset_format = getattr(cfg.dataset, "format", "").lower()
 
     exclude_unlabeled = getattr(cfg.dataset, "exclude_unlabeled", False)
-    max_detections = getattr(cfg.dataset, "max_detections", 20)
+    max_gt = getattr(cfg.dataset, "max_gt", 20)
+
+    class_names = getattr(cfg.dataset, "class_names", None)
+
+    # Samples (image paths and labels) of the 'train', 'val' and 'test' splits
+    samples = {}
+
+    def _load_split(split_name: str, images_path: str, annotations_path: str) -> None:
+        print(f"Loading the {split_name} dataset annotations...")
+        samples[split_name] = load_darknet_samples(
+            dataset_path=images_path,
+            annotations_path=annotations_path,
+            class_names=class_names,
+            exclude_unlabeled_images=exclude_unlabeled,
+            padded_labels_size=max_gt,
+        )
+        print(f"{split_name} dataset annotations loading completed.")
 
     if is_training or is_evaluation:
         if dataset_format == "darknet_yolo":
@@ -127,48 +146,25 @@ def load_darknet_yolo_like(cfg: DictConfig,
                 _validate_dir(train_images, "dataset.train_images_path")
                 _validate_dir(train_annotations, "dataset.train_annotations_path")
 
-                raw_root = _derive_raw_root_from_path(train_images)
-                train_out = _tfs_labels_dir(raw_root, "train")
-                os.makedirs(train_out, exist_ok=True)
-                cfg.dataset.training_path = train_out
-
                 val_images = getattr(cfg.dataset, "val_images_path", None)
                 val_annotations = getattr(cfg.dataset, "val_annotations_path", None)
                 has_val = bool(val_images and val_annotations)
                 if has_val:
                     _validate_dir(val_images, "dataset.val_images_path")
                     _validate_dir(val_annotations, "dataset.val_annotations_path")
-                    val_out = _tfs_labels_dir(raw_root, "val")
-                    os.makedirs(val_out, exist_ok=True)
-                    cfg.dataset.validation_path = val_out
-                else:
-                    val_out = None
 
-                print("Starting dataset analysis on training dataset...")
-                compute_class_stats(train_images, train_annotations, getattr(cfg.dataset, "dataset_name", None), "histograms")
-                compute_labels_stats(train_images, train_annotations, getattr(cfg.dataset, "dataset_name", None), "histograms")
-                print("Dataset analysis completed.\n")
+                test_images = getattr(cfg.dataset, "test_images_path", None)
+                test_annotations = getattr(cfg.dataset, "test_annotations_path", None)
+                has_test = bool(test_images and test_annotations)
+                if has_test:
+                    _validate_dir(test_images, "dataset.test_images_path")
+                    _validate_dir(test_annotations, "dataset.test_annotations_path")
 
-                print(f"Creating .tfs files for the training dataset in {train_out}...")
-                add_tfs_files_to_dataset(
-                    dataset_path=train_images,
-                    annotations_path=train_annotations,
-                    output_path=train_out,
-                    exclude_unlabeled_images=exclude_unlabeled,
-                    padded_labels_size=max_detections,
-                )
-                print(".tfs files creation for training dataset completed.")
-
-                if val_out:
-                    print(f"Creating .tfs files for the validation dataset in {val_out}...")
-                    add_tfs_files_to_dataset(
-                        dataset_path=val_images,
-                        annotations_path=val_annotations,
-                        output_path=val_out,
-                        exclude_unlabeled_images=exclude_unlabeled,
-                        padded_labels_size=max_detections,
-                    )
-                    print(".tfs files creation for validation dataset completed.")
+                _load_split("train", train_images, train_annotations)
+                if has_val:
+                    _load_split("val", val_images, val_annotations)
+                if has_test:
+                    _load_split("test", test_images, test_annotations)
 
             if (not is_training) and is_evaluation:
                 test_images = getattr(cfg.dataset, "test_images_path", None)
@@ -176,27 +172,8 @@ def load_darknet_yolo_like(cfg: DictConfig,
                 _validate_dir(test_images, "dataset.test_images_path")
                 _validate_dir(test_annotations, "dataset.test_annotations_path")
 
-                raw_root = _derive_raw_root_from_path(test_images)
-                test_out = _tfs_labels_dir(raw_root, "test")
-                os.makedirs(test_out, exist_ok=True)
-                cfg.dataset.test_path = test_out
+                _load_split("test", test_images, test_annotations)
 
-                print(f"Creating .tfs files for the evaluation dataset in {test_out}...")
-                add_tfs_files_to_dataset(
-                    dataset_path=test_images,
-                    annotations_path=test_annotations,
-                    output_path=test_out,
-                    exclude_unlabeled_images=exclude_unlabeled,
-                    padded_labels_size=max_detections,
-                )
-                print(".tfs files creation for evaluation dataset completed.")
-
-        elif dataset_format == "tfs":
-            print("Dataset format is 'tfs'. Skipping analysis and .tfs creation steps.")
-            return load_subset_dataloaders(
-                cfg, is_training, is_evaluation, is_prediction, is_quantization,
-                image_size=image_size, val_batch_size=val_batch_size
-            )
         else:
             raise ValueError(f"Unsupported dataset format '{dataset_format}' for training/evaluation mode.")
 
@@ -206,15 +183,9 @@ def load_darknet_yolo_like(cfg: DictConfig,
             raise ValueError("cfg.dataset.prediction_path must be specified in prediction mode")
         if not os.path.exists(pred_path):
             raise ValueError(f"Prediction path {pred_path} does not exist")
-
-    if is_quantization:
-        quant_path = getattr(cfg.dataset, "quantization_path", None)
-        if not quant_path:
-            raise ValueError("cfg.dataset.quantization_path must be specified in quantization mode")
-        if not os.path.exists(quant_path):
-            raise ValueError(f"Quantization path {quant_path} does not exist")
-
+            
     return load_subset_dataloaders(
         cfg, is_training, is_evaluation, is_prediction, is_quantization,
-        image_size=image_size, val_batch_size=val_batch_size
+        image_size=image_size, val_batch_size=val_batch_size,
+        samples=samples
     )

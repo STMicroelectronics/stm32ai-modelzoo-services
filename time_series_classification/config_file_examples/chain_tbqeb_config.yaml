@@ -1,0 +1,66 @@
+general:
+  project_name: time_series_classification
+  logs_dir: logs
+  saved_models_dir: saved_models
+  display_figures: True
+  global_seed: 123
+  gpu_memory_limit: 4
+  deterministic_ops: True
+
+model:
+  model_name: fcnplus
+
+operation_mode: chain_tbqeb
+
+dataset:
+  dataset_name: BasicMotions
+
+preprocessing:
+  apply_fft: false
+  standardization: true
+  # window_length: null          # set to a positive integer to cut every sample into sub-windows of this length
+  # overlap: 0.0                  # overlap fraction in [0.0, 1.0)
+
+training:
+  batch_size: 64
+  epochs: 50
+  loss: cross_entropy
+  optimizer:
+    Adam:
+      learning_rate: 0.001
+  early_stopping:
+    patience: 10
+
+quantization:
+  quantizer: Onnx_quantizer
+  quantization_type: PTQ
+  target_opset: 21
+  granularity: per_channel
+  export_dir: quantized_models
+  onnx_quant_parameters:
+    weightType: Int8
+    activType: Int8
+    AdaQuant: False
+    Qmn: False
+  onnx_extra_options:
+    WeightSymmetric: true
+    ActivationSymmetric: false
+    QuantizeBias: true
+
+
+tools:
+  stedgeai:
+    optimization: balanced
+    on_cloud: true
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
+
+benchmarking:
+  board: NUCLEO-C5A3ZG
+
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

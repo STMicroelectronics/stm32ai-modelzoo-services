@@ -1,0 +1,6 @@
+Kettle
+Toaster
+Washing Machine
+Tumbler
+Dishwasher
+Fridge/Freezer

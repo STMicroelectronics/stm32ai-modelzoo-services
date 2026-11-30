@@ -123,6 +123,49 @@ def change_model_number_of_classes(model,num_classes):
 
     return None
 
+
+class _DynamicUpSampling2D(tf.keras.layers.Layer):
+    def __init__(self, size=(2, 2), interpolation="nearest", data_format=None, **kwargs):
+        super().__init__(**kwargs)
+        self.size = tuple(size)
+        self.interpolation = interpolation
+        self.data_format = data_format or "channels_last"
+
+    def call(self, inputs):
+        if self.data_format == "channels_first":
+            inputs = tf.transpose(inputs, [0, 2, 3, 1])
+
+        input_shape = tf.shape(inputs)
+        target_size = [
+            input_shape[1] * self.size[0],
+            input_shape[2] * self.size[1],
+        ]
+        outputs = tf.image.resize(inputs, target_size, method=self.interpolation)
+
+        if self.data_format == "channels_first":
+            outputs = tf.transpose(outputs, [0, 3, 1, 2])
+        return outputs
+
+    def compute_output_shape(self, input_shape):
+        output_shape = list(input_shape)
+        height, width = output_shape[1:3] if self.data_format == "channels_last" else output_shape[2:4]
+        height = height * self.size[0] if height is not None else None
+        width = width * self.size[1] if width is not None else None
+        if self.data_format == "channels_last":
+            output_shape[1:3] = [height, width]
+        else:
+            output_shape[2:4] = [height, width]
+        return tuple(output_shape)
+
+    def get_config(self):
+        config = super().get_config()
+        config.update({
+            "size": self.size,
+            "interpolation": self.interpolation,
+            "data_format": self.data_format,
+        })
+        return config
+
 def change_model_input_shape(model,new_inp_shape):
     """
     Sets the input shape of a Keras model to (None) values while preserving its weights.
@@ -150,9 +193,20 @@ def change_model_input_shape(model,new_inp_shape):
               first layer's configuration of `model`.
     """
 
-    conf = model.get_config()
-    conf['layers'][0]['config']['batch_shape'] = new_inp_shape
-    new_model = model.__class__.from_config(conf, custom_objects={})
+#    input_tensor = tf.keras.Input(shape=tuple(new_inp_shape[1:]))
+
+    input_tensor = model.input
+
+    def clone_layer(layer):
+        if isinstance(layer, tf.keras.layers.UpSampling2D):
+            return _DynamicUpSampling2D.from_config(layer.get_config())
+        return layer.__class__.from_config(layer.get_config())
+
+    new_model = tf.keras.models.clone_model(
+        model,
+        input_tensors=input_tensor,
+        clone_function=clone_layer,
+    )
 
     # iterate over all the layers that we want to get weights from
     weights = [layer.get_weights() for layer in model.layers[1:]]

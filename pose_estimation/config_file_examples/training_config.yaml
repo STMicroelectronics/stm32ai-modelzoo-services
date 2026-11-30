@@ -5,6 +5,8 @@ general:
    gpu_memory_limit: 8
    global_seed: 123
 
+operation_mode: training
+
 model:
    model_name: st_movenet_lightning_a100_heatmaps  
    model_type: heatmaps_spe
@@ -12,10 +14,9 @@ model:
    pretrained: True
    final_activation: softmax
 
-operation_mode: training
-
 dataset:
-   dataset_name: coco
+   dataset_name: custom_coco
+   dataset_subsetname: person_17kpts
    keypoints: 17
    training_path: ./datasets/coco_train_single_pose
    validation_split: 0.1
@@ -45,7 +46,7 @@ data_augmentation:
 training:
    frozen_layers: # (0:154)
    batch_size: 16
-   epochs: 1000
+   epochs: 2
    optimizer:
       Adam:
          learning_rate: 0.01
@@ -66,8 +67,8 @@ training:
          patience: 10
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

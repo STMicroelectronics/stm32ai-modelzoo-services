@@ -1,22 +1,15 @@
-operation_mode: chain_eqe
-
 general:
   display_figures: False
+
+operation_mode: chain_eqe
 
 model: 
   framework: 'torch' # Must have
   model_name: 'mobilenetv2_w035_pt' 
   # model_path: with .pt file we require model_name as well
   pretrained: True
-  pretrained_dataset: "imagenet"
   input_shape: [3, 224, 224]
-
-quantization:
-   quantizer: Onnx_quantizer
-   quantization_type: PTQ
-   quantization_input_type: uint8
-   quantization_output_type: float
-   export_dir: quantized_models
+  model_precision: float32
 
 dataset:
   dataset_name: "imagenet" # options "flowers102", "food101", "imagenet"
@@ -25,7 +18,7 @@ dataset:
   data_dir: "/local/datasets/" # there shud be imagenet folder inside this directory # can also be used for quantization
   num_classes: 1000 # change according to your dataset
   train_split: "train"
-  val_split: "validation"
+  val_split: "val"
   quantization_split: 0.01
   # test_path: you can provide path to test data and it will be used for validation
   # quantization_path: this will be used for quantization otherwise training data will be used
@@ -44,9 +37,14 @@ preprocessing:
     mean: [0.485, 0.456, 0.406] # Subtracted from each channel: (x - mean) / std
     std: [0.229, 0.224, 0.225] # Divides each channel after mean subtraction
 
+quantization:
+   quantizer: Onnx_quantizer
+   quantization_type: PTQ
+   export_dir: quantized_models
+
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

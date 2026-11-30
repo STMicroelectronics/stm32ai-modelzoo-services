@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 from typing import Optional
 
 from pose_estimation.tf.src.postprocessing import heatmaps_spe_postprocess
+from pose_estimation.tf.src.utils.keypoints_schema import get_oks_sigmas
 
 
 def _oks_matrix(kpt0:tf.Tensor, kpt1:tf.Tensor, area:tf.Tensor, stddev:tf.Tensor, eps:Optional[float] = 1e-7):
@@ -127,13 +128,35 @@ def _matching_predictions(tensor:tf.Tensor, thres:tf.Tensor):
 
     return t_matching
 
-def single_pose_oks(y_true:tf.Tensor, y_pred:tf.Tensor):
+def _get_oks_stddev(nb_kpts: tf.Tensor, static_nb_kpts: Optional[int] = None, sigmas: Optional[list] = None):
+    '''
+    Returns the standard deviations used by the OKS formula (shape (nb_kpts,)).
+    They are `sigmas` if provided, otherwise the known presets (17 and 13 keypoints) and
+    the same value for all the keypoints in the other cases (see keypoints_schema.py).
+    '''
+
+    if sigmas is not None:
+        return tf.constant(sigmas, tf.float32)
+
+    if static_nb_kpts is not None:
+        return tf.constant(get_oks_sigmas(static_nb_kpts), tf.float32)
+
+    # The number of keypoints is only known at run time
+    def f1(): return tf.constant(get_oks_sigmas(17), tf.float32)
+    def f2(): return tf.constant(get_oks_sigmas(13), tf.float32)
+    def f3(): return tf.ones(nb_kpts,tf.float32)/tf.cast(nb_kpts,tf.float32)
+
+    return tf.case([(nb_kpts == 17, f1), (nb_kpts == 13, f2)], default=f3, exclusive=True)
+
+def single_pose_oks(y_true:tf.Tensor, y_pred:tf.Tensor, sigmas:Optional[list] = None):
     '''
     Compute the OKS (object keypoint similarities) metric for single pose estimation
 
     Args
         y_true  (tf.Tensor): shape (batch, 1, 5+nb_kpts*3) FLOAT32 representing ground truth keypoints.
         y_pred  (tf.Tensor): shape (batch, 1, nb_kpts*3) FLOAT32 representing predicted keypoints.
+        sigmas  Optional[list]: nb_kpts standard deviations of the keypoints (`dataset.oks_sigmas`), 
+                                known presets are used if None.
     
     Returns:
         spe_oks (tf.Tensor): shape (batch,) representing the object keypoint similarities.
@@ -146,11 +169,8 @@ def single_pose_oks(y_true:tf.Tensor, y_pred:tf.Tensor):
 
     area = _pose_area_calculation(y_true[:,:,3:5]) # (batch, 1)
 
-    def f1(): return tf.constant([0.026,0.025,0.025,0.035,0.035,0.079,0.079,0.072,0.072,0.062,0.062,0.107,0.107,0.087,0.087,0.089,0.089],tf.float32)
-    def f2(): return tf.constant([0.035,0.079,0.079,0.072,0.072,0.062,0.062,0.107,0.107,0.087,0.087,0.089,0.089],tf.float32)
-    def f3(): return tf.ones(nb_kpts,tf.float32)/tf.cast(nb_kpts,tf.float32)
-
-    stddev = tf.case([(nb_kpts == 17, f1), (nb_kpts == 13, f2)], default=f3, exclusive=True)
+    static_nb_kpts = y_pred.shape[2]//3 if (y_pred.shape.rank == 3 and y_pred.shape[2] is not None) else None
+    stddev = _get_oks_stddev(nb_kpts, static_nb_kpts, sigmas)
 
     gt   = y_true[:,:,5:]                               # shape (batch, 1, nb_kpts*3)
     gt   = tf.reshape(gt,    [shg[0],shg[1],nb_kpts,3]) # shape (batch, 1, nb_kpts, 3)
@@ -160,13 +180,15 @@ def single_pose_oks(y_true:tf.Tensor, y_pred:tf.Tensor):
 
     return oks_m[:,0,0] # shape (batch,)
 
-def single_pose_heatmaps_oks(y_true:tf.Tensor, y_pred:tf.Tensor, image_size:tf.Tensor, network_stride:int):
+def single_pose_heatmaps_oks(y_true:tf.Tensor, y_pred:tf.Tensor, image_size:tf.Tensor, network_stride:int, sigmas:Optional[list] = None):
     '''
     Compute the OKS (object keypoint similarities) metric for single pose estimation heatmaps
 
     Args
         y_true  (tf.Tensor): shape (batch, 1, 5+nb_kpts*3) FLOAT32 representing ground truth keypoints.
         y_pred  (tf.Tensor): shape (batch, res, res, keypoints) FLOAT32 representing predicted heatmaps.
+        sigmas  Optional[list]: nb_kpts standard deviations of the keypoints (`dataset.oks_sigmas`), 
+                                known presets are used if None.
     
     Returns:
         spe_oks (tf.Tensor): shape (batch,) representing the object keypoint similarities.
@@ -176,15 +198,17 @@ def single_pose_heatmaps_oks(y_true:tf.Tensor, y_pred:tf.Tensor, image_size:tf.T
 
     y_pred = heatmaps_spe_postprocess(y_pred,pred_size=ps)
 
-    return single_pose_oks(y_true, y_pred)
+    return single_pose_oks(y_true, y_pred, sigmas=sigmas)
 
-def multi_pose_oks_mAP(y_true:tf.Tensor, y_pred:tf.Tensor):
+def multi_pose_oks_mAP(y_true:tf.Tensor, y_pred:tf.Tensor, sigmas:Optional[list] = None):
     '''
     Compute the OKS mAP (object keypoint similarities - mean Average Precision) metric for multi pose estimation
 
     Args
         y_true  (tf.Tensor): shape (batch, N, 5+nb_kpts*3) FLOAT32 representing ground truth keypoints.
         y_pred  (tf.Tensor): shape (batch, M, 5+nb_kpts*3) FLOAT32 representing predicted keypoints.
+        sigmas  Optional[list]: nb_kpts standard deviations of the keypoints (`dataset.oks_sigmas`), 
+                                known presets are used if None.
     
     Returns:
         tp      (tf.Tensor): shape (batch*M,thresh) FLOAT32 0's and 1's representing the true positives
@@ -203,11 +227,8 @@ def multi_pose_oks_mAP(y_true:tf.Tensor, y_pred:tf.Tensor):
     maskpad = tf.cast(preT>0,tf.float32)          # shape : (batch, M) FLOAT32 see if a prediction if truly a prediction or just a padding
     maskpad = tf.reshape(maskpad,[-1])            # shape : (batch*M,) FLOAT32
 
-    def f1(): return tf.constant([0.026,0.025,0.025,0.035,0.035,0.079,0.079,0.072,0.072,0.062,0.062,0.107,0.107,0.087,0.087,0.089,0.089],tf.float32)
-    def f2(): return tf.constant([0.035,0.079,0.079,0.072,0.072,0.062,0.062,0.107,0.107,0.087,0.087,0.089,0.089],tf.float32)
-    def f3(): return tf.ones(nb_kpts,tf.float32)/tf.cast(nb_kpts,tf.float32)
-
-    stddev = tf.case([(nb_kpts == 17, f1), (nb_kpts == 13, f2)], default=f3, exclusive=True)
+    static_nb_kpts = (y_pred.shape[2]-5)//3 if (y_pred.shape.rank == 3 and y_pred.shape[2] is not None) else None
+    stddev = _get_oks_stddev(nb_kpts, static_nb_kpts, sigmas)
 
     thres  = tf.constant([0.5 , 0.55, 0.6 , 0.65, 0.7 , 0.75, 0.8 , 0.85, 0.9, 0.95],tf.float32)
 
@@ -288,7 +309,7 @@ def _auc(precision:tf.Tensor, recall:tf.Tensor):
     # Integrate area under curve
     x  = np.linspace(0, 1, 101)  # 101-point interpolation (COCO)
     interpolation = np.interp(x, mrec, mpre)
-    ap = np.trapz(interpolation, x)  # integrate
+    ap = np.trapezoid(interpolation, x)  # integrate
     
     return ap, mpre, mrec
 

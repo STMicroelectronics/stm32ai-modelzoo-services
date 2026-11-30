@@ -312,12 +312,13 @@ class COCOEvaluator:
                 _, tmp = tempfile.mkstemp()
                 json.dump(data_dict, open(tmp, "w"))
                 cocoDt = cocoGt.loadRes(tmp)
+                
+            from faster_coco_eval import COCO, COCOeval_faster
 
-            from pycocotools.cocoeval import COCOeval
 
                 # logger.warning("Use standard COCOeval.")
 
-            cocoEval = COCOeval(cocoGt, cocoDt, annType[1])
+            cocoEval = COCOeval_faster(cocoGt, cocoDt, annType[1])
             # cocoEval.print = lambda *args, **kwargs: None
             cocoEval.evaluate()
             cocoEval.accumulate()

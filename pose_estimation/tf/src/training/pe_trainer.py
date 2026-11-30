@@ -26,11 +26,11 @@ logging.getLogger('tensorflow').setLevel(logging.ERROR)
 from common.utils import (
     log_to_file, log_last_epoch_history, LRTensorBoard,
     model_summary, collect_callback_args,
-    check_training_determinism
+    check_training_determinism, get_full_model_path
 )
 from common.training import set_frozen_layers, get_optimizer, lr_schedulers
 
-from pose_estimation.tf.src.utils import change_model_number_of_classes
+from pose_estimation.tf.src.utils import change_model_number_of_classes, get_flip_indices, get_oks_sigmas
 from pose_estimation.tf.src.training.heatmaps_train_model import HMTrainingModel
 from pose_estimation.tf.src.training.loss import spe_loss
 from pose_estimation.tf.src.evaluation import single_pose_heatmaps_oks
@@ -242,9 +242,14 @@ class PETrainer:
         self.callbacks = None
         self.history = None
 
+        # Keypoint schema: the items of the 'dataset' section if provided, otherwise the known presets
+        self.keypoint_names = getattr(cfg.dataset, "keypoint_names", None)
+        self.flip_indices = get_flip_indices(self.nb_keypoints, getattr(cfg.dataset, "flip_indices", None))
+        self.oks_sigmas = get_oks_sigmas(self.nb_keypoints, getattr(cfg.dataset, "oks_sigmas", None))
+
         self.loss_type = 'cce'
         self.heatmaps_spe_loss = partial(spe_loss,output_type='heatmaps',loss_type=self.loss_type)
-        self.single_pose_heatmaps_oks = single_pose_heatmaps_oks
+        self.single_pose_heatmaps_oks = partial(single_pose_heatmaps_oks, sigmas=self.oks_sigmas)
         self.single_pose_heatmaps_oks.__name__ = 'oks'
         self.network_stride = 4
 
@@ -266,9 +271,20 @@ class PETrainer:
         test_size = self.test_ds.cardinality().numpy() if self.test_ds is not None else 0
 
         print("  nb keypoints:", self.nb_keypoints)
+        if self.keypoint_names:
+            print("  keypoint names:", list(self.keypoint_names))
         print("  training set size:", train_size)
         print("  validation set size:", valid_size)
         print("  test set size:", test_size)
+
+        # The labels must contain [class, box (4 values)] + (x, y, visibility) for every keypoint
+        for ds in (self.train_ds, self.valid_ds, self.test_ds):
+            if ds is not None:
+                label_width = ds.element_spec[1].shape[-1]
+                if label_width is not None and label_width != 5 + 3 * self.nb_keypoints:
+                    raise ValueError(f"\nThe labels of the dataset have {label_width} values per pose, which does not match "
+                                     f"`dataset.keypoints`={self.nb_keypoints} (expected 5 + 3 x {self.nb_keypoints} = "
+                                     f"{5 + 3 * self.nb_keypoints}).\nPlease check the number of keypoints of your dataset.")
 
         # Log model path information & dataset information
         if getattr(self.cfg.model, "model_path", None):
@@ -278,6 +294,9 @@ class PETrainer:
 
         # Save the base model
         self.base_model = change_model_number_of_classes(self.base_model, self.nb_keypoints)
+        if self.base_model is None or self.base_model.outputs[0].shape[-1] != self.nb_keypoints:
+            raise ValueError(f"\nThe model must output {self.nb_keypoints} heatmaps (one per keypoint, last dimension of its "
+                             "output) but its number of output channels could not be adapted to `dataset.keypoints`.")
         self.base_model.compile()
         base_model_path = os.path.join(self.output_dir, self.saved_models_dir, "base_model.keras")
         # Create parent directory if it doesn't exist
@@ -313,7 +332,8 @@ class PETrainer:
                                            hm_metrics=[self.single_pose_heatmaps_oks],
                                            data_augmentation_cfg=data_augmentation_cfg,
                                            pixels_range=pixels_range,
-                                           network_stride=self.network_stride)
+                                           network_stride=self.network_stride,
+                                           flip_indices=self.flip_indices)
 
         self.train_model.compile(optimizer=get_optimizer(self.cfg.training.optimizer))
 
@@ -376,9 +396,12 @@ class PETrainer:
         last_weights_path = os.path.join(self.output_dir, self.saved_models_dir, "last_weights.weights.h5")
         best_model_path = os.path.join(self.output_dir, self.saved_models_dir, "best_model.keras")
         last_model_path = os.path.join(self.output_dir, self.saved_models_dir, "last_model.keras")
-
+        full_model_path = get_full_model_path(cfg=self.cfg,
+                                              output_extension="keras",
+                                              action="training")
         self.base_model.load_weights(best_weights_path)
         self.base_model.save(best_model_path)
+        self.base_model.save(full_model_path)
         self.base_model.load_weights(last_weights_path)
         self.base_model.save(last_model_path)
 

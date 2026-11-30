@@ -32,14 +32,14 @@ class BaseAEDEvaluator:
         model : object
             Model/session to evaluate (framework-specific).
         dataloaders : dict
-            Dict with keys `test_ds`, `test_clip_labels`, `val_ds`, `val_clip_labels`.
+            Dict with keys `test`, `test_clip_labels`, `valid`, `val_clip_labels`.
         """
 
         self.cfg = cfg
         self.model = model
-        self.test_ds = dataloaders['test_ds']
+        self.test_ds = dataloaders['test']
         self.test_clip_labels = dataloaders['test_clip_labels']
-        self.val_ds = dataloaders['val_ds']
+        self.val_ds = dataloaders['valid']
         self.val_clip_labels = dataloaders['val_clip_labels']
 
         self.output_dir = HydraConfig.get().runtime.output_dir

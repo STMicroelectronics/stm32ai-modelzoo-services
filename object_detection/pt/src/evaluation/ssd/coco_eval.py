@@ -1,7 +1,7 @@
 import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
-from pycocotools.cocoeval import COCOeval
+from faster_coco_eval import COCOeval_faster
 
 def collate_fn(batch):
     # batch is list of (image, boxes, labels)
@@ -89,7 +89,7 @@ def ssd_coco_evaluate(
     coco_dt = dataset.coco.loadRes(results)
     
     # Standard COCO evaluation on bbox
-    coco_eval = COCOeval(dataset.coco, coco_dt, 'bbox')
+    coco_eval = COCOeval_faster(dataset.coco, coco_dt, 'bbox')
     
     # iouThrs default is 0.5:0.05:0.95
     # coco_eval.params.iouThrs = [iou_threshold] 

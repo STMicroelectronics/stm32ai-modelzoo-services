@@ -16,6 +16,7 @@ os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 
 import tensorflow as tf
 from omegaconf import DictConfig
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import argparse
 from clearml import Task

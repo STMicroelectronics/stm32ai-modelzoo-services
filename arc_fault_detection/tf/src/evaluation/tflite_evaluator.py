@@ -10,12 +10,16 @@
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
 import tensorflow as tf
+import os
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import numpy as np
+import tqdm
 from sklearn.metrics import accuracy_score, confusion_matrix
 
-from common.utils import log_to_file
+from common.utils import ai_runner_interp, ai_interp_input_quant, ai_interp_outputs_dequant, log_to_file
 from common.utils.visualize_utils import plot_confusion_matrix
+from arc_fault_detection.tf.src.utils import ai_runner_invoke
 
 
 class AFDTFliteEvaluator:
@@ -33,6 +37,21 @@ class AFDTFliteEvaluator:
         self.cfg = cfg
         self.model = model
         self.dataloaders = dataloaders
+
+    def _get_target(self) -> str:
+        """
+        Retrieves the evaluation target from the configuration.
+        """
+        if self.cfg.evaluation and self.cfg.evaluation.target:
+            return self.cfg.evaluation.target
+        return "host"
+
+    def _get_ai_runner_interpreter(self, target: str):
+        """
+        Retrieves the AI runner interpreter for the specified target ('host' returns None).
+        """
+        name_model = os.path.basename(self.cfg.model.model_path)
+        return ai_runner_interp(target, name_model)
 
     def _resolve_eval_dataset(self):
         """
@@ -107,20 +126,33 @@ class AFDTFliteEvaluator:
         input_detail = interpreter.get_input_details()[0]
         output_detail = interpreter.get_output_details()[0]
 
-        expected_shape = list(input_detail["shape"])
-        expected_shape[0] = features.shape[0]
-        # Get shape of a batch
-        interpreter.resize_tensor_input(input_detail["index"], expected_shape)
-        interpreter.allocate_tensors()
+        target = self._get_target()
+        if target == "host":
+            expected_shape = list(input_detail["shape"])
+            expected_shape[0] = features.shape[0]
+            # Get shape of a batch
+            interpreter.resize_tensor_input(input_detail["index"], expected_shape)
+            interpreter.allocate_tensors()
 
-        tf.print(f"[INFO] : Quantization input details : {input_detail['quantization']}")
-        tf.print(f"[INFO] : Dtype input details : {input_detail['dtype']}")
+            tf.print(f"[INFO] : Quantization input details : {input_detail['quantization']}")
+            tf.print(f"[INFO] : Dtype input details : {input_detail['dtype']}")
 
-        x_proc = self._quantize_input(features, input_detail)
-        interpreter.set_tensor(input_detail["index"], x_proc)
-        interpreter.invoke()
-        raw_out = interpreter.get_tensor(output_detail["index"])
-        probs = self._dequantize_output(raw_out, output_detail)
+            x_proc = self._quantize_input(features, input_detail)
+            interpreter.set_tensor(input_detail["index"], x_proc)
+            interpreter.invoke()
+            raw_out = interpreter.get_tensor(output_detail["index"])
+            probs = self._dequantize_output(raw_out, output_detail)
+        elif target in ("stedgeai_host", "stedgeai_h7p"):
+            # On-target/emulated inference only supports one sample per inference
+            ai_runner_interpreter = self._get_ai_runner_interpreter(target)
+            probs_list = []
+            for sample in tqdm.tqdm(features, total=features.shape[0]):
+                sample_proc = ai_interp_input_quant(ai_runner_interpreter, sample[None], '.tflite')
+                raw_out = ai_runner_invoke(sample_proc, ai_runner_interpreter)
+                probs_list.append(ai_interp_outputs_dequant(ai_runner_interpreter, [raw_out])[0])
+            probs = np.concatenate(probs_list, axis=0)
+        else:
+            raise ValueError(f"\nUnsupported evaluation target: {target}")
 
         # Compute the accuracy
         pred_idx = np.argmax(probs, axis=-1).flatten()

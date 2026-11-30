@@ -8,6 +8,7 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 import os
+import warnings
 from pathlib import Path
 import re
 from hydra.core.hydra_config import HydraConfig
@@ -20,18 +21,22 @@ from typing import Dict, List
 from common.utils import replace_none_string, postprocess_config_dict, check_config_attributes, parse_tools_section, \
                       parse_benchmarking_section, parse_mlflow_section, parse_top_level, parse_general_section, \
                       parse_training_section, parse_quantization_section, parse_prediction_section, parse_deployment_section, \
-                      check_hardware_type, parse_evaluation_section, get_class_names_from_file, parse_model_section
+                      check_hardware_type, parse_evaluation_section, get_class_names_from_file, parse_model_section, set_full_dataset_name
 
 def _parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictConfig = None) -> None:
     # cfg: dictionary containing the 'dataset' section of the configuration file
 
-    legal = ["dataset_name", "training_audio_path", "training_csv_path", "multi_label", "use_garbage_class", 
+    if "multi_label" in cfg:
+        warnings.warn("`dataset.multi_label` is no longer supported and will be ignored; using False.",
+                      UserWarning)
+
+    legal = ["dataset_name", "dataset_subsetname", "training_audio_path", "training_csv_path", "multi_label", "use_garbage_class", 
              "expand_last_dim", "file_extension", "to_cache", "shuffle", "batch_size",  "class_names",
              "classes_file_path", "validation_audio_path", "validation_csv_path", "validation_split",
              "test_audio_path", "test_csv_path", "quantization_audio_path", "quantization_csv_path", "prediction_audio_path",
              "quantization_split", "n_samples_per_garbage_class", "seed"]
 
-    required = ["dataset_name", "multi_label", "use_garbage_class", "file_extension",
+    required = ["dataset_name", "use_garbage_class", "file_extension",
                 "to_cache", "shuffle", "n_samples_per_garbage_class", "seed"]
     one_or_more = []
     if mode in mode_groups.training and cfg.dataset_name != "fsd50k":
@@ -45,6 +50,7 @@ def _parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictC
 
     check_config_attributes(cfg, specs={"legal": legal, "all": required, "one_or_more": one_or_more},
                             section="dataset")
+    cfg.multi_label = False
     # A third check for the class_names
     if not mode in ["quantization", "benchmarking", "chain_qb"]:
         one_or_more = []
@@ -120,6 +126,10 @@ def _parse_preprocessing_section(cfg: DictConfig) -> None:
 def _parse_feature_extraction_section(cfg: DictConfig) -> None:
     # cfg: 'feature_extraction' section of the config file
 
+    if "include_last_patch" in cfg:
+        warnings.warn("`feature_extraction.include_last_patch` is no longer supported and will be ignored; using False.",
+                      UserWarning)
+
     legal = ["patch_length", "n_mels", "overlap", "n_fft",
              "hop_length", "window_length", "window", "center",
              "pad_mode", "power", "fmin", "fmax", "norm",
@@ -127,6 +137,7 @@ def _parse_feature_extraction_section(cfg: DictConfig) -> None:
     required = legal[:].remove('include_last_patch')
     # all are required
     check_config_attributes(cfg, specs={"legal": legal, "all": required}, section="feature_extraction")
+    cfg.include_last_patch = False
     replace_none_string(cfg)
 
 def _parse_data_augmentation_section(cfg: DictConfig) -> None:
@@ -207,16 +218,16 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     # Top level section parsing
     cfg = DefaultMunch.fromDict(config_dict)
     mode_groups = DefaultMunch.fromDict({
-        "training": ["training", "chain_tbqeb", "chain_tqe"],
-        "evaluation": ["evaluation", "chain_tbqeb", "chain_tqe", "chain_eqe", "chain_eqeb"],
-        "quantization": ["quantization", "chain_tbqeb", "chain_tqe", "chain_eqe",
+        "training": ["training", "chain_tqeb", "chain_tqe"],
+        "evaluation": ["evaluation", "chain_tqeb", "chain_tqe", "chain_eqe", "chain_eqeb"],
+        "quantization": ["quantization", "chain_tqeb", "chain_tqe", "chain_eqe",
                          "chain_qb", "chain_eqeb", "chain_qd"],
-        "benchmarking": ["benchmarking", "chain_tbqeb", "chain_qb", "chain_eqeb"],
+        "benchmarking": ["benchmarking", "chain_tqeb", "chain_qb", "chain_eqeb"],
         "deployment": ["deployment", "chain_qd"],
         "compression": []
     })
     mode_choices = ["training", "evaluation", "prediction", "deployment", 
-                "quantization", "benchmarking", "chain_tbqeb", "chain_tqe", "chain_tqeb",
+                "quantization", "benchmarking", "chain_tqe", "chain_tqeb",
                 "chain_eqe", "chain_qb", "chain_eqeb", "chain_qd"]
     legal = ["general", "model", "operation_mode", "dataset", "preprocessing", "feature_extraction", 
              "data_augmentation", "custom_data_augmentation", "training",
@@ -244,8 +255,22 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
 
     # Model section parsing
     if cfg.model:
-        legal=["framework", "model_path", "model_name", "input_shape", "pretrained", "model_type"]
-        parse_model_section(cfg.model, cfg.operation_mode, mode_groups, legal=legal, required=[])
+        legal=["framework", "model_path", "model_name", "input_shape", "pretrained", "model_type", "pretrained_dataset_name", "model_precision"]
+        # User-defined arguments of get_custom_model() are allowed for custom models
+        custom_args = []
+        if cfg.model.model_name == "custom":
+            custom_args = [k for k in cfg.model.keys() if k not in legal]
+        parse_model_section(cfg.model, cfg.operation_mode, mode_groups, legal=legal + custom_args, required=[])
+        cfg.model.custom_model_kwargs = {k: cfg.model[k] for k in custom_args}
+        mode = cfg.operation_mode
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "w8a8_ptq"
+        set_full_dataset_name(cfg)
 
     # Select hardware_type from yaml information
     check_hardware_type(cfg,
@@ -277,11 +302,23 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
 
     # Quantization section parsing
     if cfg.operation_mode in mode_groups.quantization:
-        legal = ["quantizer", "quantization_type", "quantization_input_type",
-                "quantization_output_type", "export_dir", "granularity", "target_opset", "optimize",
-                "operating_mode", "onnx_quant_parameters", "onnx_extra_options", "iterative_quant_parameters"]
+        legal = ["quantizer", "quantization_type", "quantization_input_type", "quantization_output_type",
+                 "export_dir", "granularity", "target_opset", "optimize", "operating_mode",
+                 "onnx_quant_parameters", "onnx_extra_options", "iterative_quant_parameters", "calib_dataset_search_parameters"]
         parse_quantization_section(cfg.quantization,
                                    legal=legal)
+        if cfg.quantization.operating_mode == "calib_dataset_search":
+          search_params = cfg.quantization.calib_dataset_search_parameters
+          if search_params is None or \
+            search_params.created_dataset_path is None or \
+            search_params.flex_parameters is None:
+              raise ValueError(
+                  "cfg.quantization.operating_mode is 'calib_dataset_search' but "
+                  "'calib_dataset_search_parameters' is missing from the config. "
+                  "Please add a 'quantization.calib_dataset_search_parameters' section "
+                  "with 'created_dataset_path' and 'flex_parameters' to your yaml file."
+              )
+
 
     # Evaluation section parsing
     if cfg.operation_mode in mode_groups.evaluation:
@@ -325,7 +362,7 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     if cfg.operation_mode in mode_groups.benchmarking:
         parse_benchmarking_section(cfg.benchmarking)
         if cfg.hardware_type == "MPU" :
-            if not (cfg.tools.stedgeai.on_cloud):
+            if not cfg.tools.stedgeai.on_cloud:
                 print("Target selected for benchmark :", cfg.benchmarking.board)
                 print("Offline benchmarking for MPU is not yet available please use online benchmarking")
                 exit(1)

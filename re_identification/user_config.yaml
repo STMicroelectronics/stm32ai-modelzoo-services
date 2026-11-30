@@ -6,8 +6,12 @@ general:
   global_seed: 123
   gpu_memory_limit: 16
 
+operation_mode: training
+#choices=['training' , 'evaluation', 'prediction', 'deployment', 'quantization', 'benchmarking',
+#        'chain_tqeb','chain_tqe','chain_eqe','chain_qb','chain_eqeb','chain_qd ']
+
 model: 
-  # model_path: ./tf/src/experiments_outputs/2025_10_31_15_24_06/saved_models/best_model.keras
+  # model_path: ./experiments_outputs/2025_10_31_15_24_06/saved_models/best_model.keras
   model_name: osnet_a025
   # choices: ['efficientnetv2b0', 'efficientnetv2b1', 'efficientnetv2b2', 'efficientnetv2b3', 'efficientnetv2s',
   #           'mobilenetv1_a025', 'mobilenetv1_a050', 'mobilenetv1_a075', 'mobilenetv1_a100',
@@ -15,22 +19,18 @@ model:
   #           'resnet50v2', 'resnet8', 'resnet20', 'resnet32', 
   #           'osnet_a025', 'osnet_a050', 'osnet_a075', 'osnet_a100']
   input_shape: (256, 128, 3)
-  pretrained:         # Optional, Bool 
-
-operation_mode: training
-#choices=['training' , 'evaluation', 'prediction', 'deployment', 'quantization', 'benchmarking',
-#        'chain_tqeb','chain_tqe','chain_eqe','chain_qb','chain_eqeb','chain_qd ']
+  pretrained:  False
 
 dataset:
-  dataset_name: DeepSportradar
+  dataset_name: deepsportradar
   class_names:   # Or, classes_file_path, one of it is mandatory for deployment and prediction.
-  training_path: ./datasets/DeepSportradar-ReID/reid_training  # Mandatory
+  training_path: ./datasets/deepsportradar/reid_training  # Mandatory
   validation_path:        # Optional
   validation_split: 0.2   # Optional, default value is 0.2
-  test_query_path:        ./datasets/DeepSportradar-ReID/reid_test/query
-  test_gallery_path:      ./datasets/DeepSportradar-ReID/reid_test/gallery
-  prediction_query_path:       ./datasets/DeepSportradar-ReID/reid_test/query
-  prediction_gallery_path: ./datasets/DeepSportradar-ReID/reid_test/gallery
+  test_query_path:        ./datasets/deepsportradar/reid_test/query
+  test_gallery_path:      ./datasets/deepsportradar/reid_test/gallery
+  prediction_query_path:       ./datasets/deepsportradar/reid_test/query
+  prediction_gallery_path: ./datasets/deepsportradar/reid_test/gallery
   quantization_path:      # Optional
   quantization_split:     0.1  # Optional, default value is 0.05
   check_image_files: False  # Optional, set it to True if you want to check that all the image files can be read successfully
@@ -73,7 +73,6 @@ data_augmentation:    # Optional section
   # random_gaussian_noise:
   #   stddev: (0.0001, 0.005)
   
-
 training:
   resume_training: # Optional, use to resume a training from a previous experiment.                      
   frozen_layers: None  #(0:-1)            # Optional, use if you want to freeze some layers (by default all layers are trainable)
@@ -125,8 +124,8 @@ evaluation:
 prediction:
   target: 'host'
   reid_distance_metric: cosine  #choices=['euclidean', 'cosine'], default is 'cosine'
-  # test_files_path: ./datasets/DeepSportradar-ReID/reid_test/query
-  # test_gallery_files_path: ./datasets/DeepSportradar-ReID/reid_test/gallery
+  # test_files_path: ./datasets/deepsportradar/reid_test/query
+  # test_gallery_files_path: ./datasets/deepsportradar/reid_test/gallery
 
 tools:
   stedgeai:
@@ -136,7 +135,7 @@ tools:
   path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking:
-  board: STM32N6570-DKq 
+  board: STM32N6570-DK 
   # choice: ['STM32MP157F-DK2', 'STM32MP257F-EV1', 'STM32MP135F-DK', 'STM32F469I-DISCO', 'ISM330IS', 'LSM6DSO16IS', 'STM32L4R9I-DISCO', 'STM32N6570-DK', 'STM32H573I-DK', 'STM32H7B3I-DK', 'STM32H7S78-DK', 'NUCLEO-F401RE', 'NUCLEO-G474RE', 'B-U585I-IOT02A', 'NUCLEO-H743ZI2', 'STM32F769I-DISCO', 'STM32H735G-DK', 'STM32H747I-DISCO', 'STM32F746G-DISCO', 'SR5E1-EVBE3000D', 'SR6PX-EVBC4000P']
 
 deployment:
@@ -148,8 +147,8 @@ deployment:
     board: STM32H747I-DISCO
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

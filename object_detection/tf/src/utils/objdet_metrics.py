@@ -52,8 +52,10 @@ class ObjectDetectionMetricsData:
         self.scores_ds = tf.Variable(tf.zeros([dataset_size, num_boxes]), trainable=False, dtype=tf.float32)
         self.classes_ds = tf.Variable(tf.zeros([dataset_size, num_boxes]), trainable=False, dtype=tf.float32)
 
+        self.val_loss_tracker = tf.keras.metrics.Mean(name="val_loss")
 
-    def add_data(self, gt_labels, boxes, scores):
+
+    def add_data(self, gt_labels, boxes, scores, val_loss=None):
         """
         Stores a new batch of grountruth labels and detections data.
         """
@@ -67,6 +69,9 @@ class ObjectDetectionMetricsData:
         self.batch_gt_labels.scatter_nd_update(indexes, gt_labels)
 
         self.current_batch_size.assign(current_batch_size)
+
+        if val_loss is not None:
+            self.val_loss_tracker.update_state(val_loss)
 
     def update_batch_index(self, batch, nms_score_threshold, nms_iou_threshold, image_size):
 
@@ -154,6 +159,8 @@ class ObjectDetectionMetricsData:
         self.scores_ds.assign(tf.zeros([self.dataset_size, self.num_boxes], dtype=tf.float32))
         self.classes_ds.assign(tf.zeros([self.dataset_size, self.num_boxes], dtype=tf.float32))
 
+        self.val_loss_tracker.reset_state()
+
 
 def _calculate_iou(boxA, boxB):
     """
@@ -191,6 +198,16 @@ def _calculate_iou(boxA, boxB):
     return iou
 
 
+def extract_od_score(result) -> float:
+    ap_value = result["ap_50"] * 100.0
+    return ap_value
+#    if isinstance(result, (int, float)):
+#        return float(result)
+#    ap_values = [float(result[c]['ap_50']) for c in result if 'ap_50' in result[c]]
+#    if ap_values:
+#        return float(np.mean(ap_values))
+#    raise ValueError(f"Could not extract AP from result: {result}")
+    
 def calculate_average_metrics(metrics):
     """
     Calculate average precision, recall and AP
@@ -312,7 +329,7 @@ def calculate_objdet_metrics(groundtruths_ds, detections_ds, iou_threshold=None,
         mrec = np.concatenate(([0.0], rec, [1.0]))
         mpre = np.concatenate(([1.0], pre, [0.0]))
         x = np.linspace(0, 1, 101)  # 101-point interp (COCO)
-        ap = np.trapz(np.interp(x, mrec, mpre), x)  # integrate
+        ap = np.trapezoid(np.interp(x, mrec, mpre), x)  # integrate
         #=======================================================================================================================================
         # calculate F1-score
         x = np.linspace(0, 1, 1000)

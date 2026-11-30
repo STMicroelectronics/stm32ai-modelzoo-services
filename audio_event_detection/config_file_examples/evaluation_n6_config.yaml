@@ -12,15 +12,18 @@ operation_mode: evaluation
 #        'chain_tqeb','chain_tqe',' chain_eqe','chain_qb','chain_eqeb','chain_qd ']
 
 model: 
-  model_path:  ../../stm32ai-modelzoo/audio_event_detection/yamnet/ST_pretrainedmodel_public_dataset/esc10/yamnet_e1024_64x96_tl/yamnet_e1024_64x96_tl_qdq_int8.onnx   
-    # Change this path to the model you wish to use
+  model_name: yamnet_e1024
+  input_shape: (64, 96, 1)
+  pretrained: True
+  model_precision: w8a8_ptq
+
 evaluation:
-  profile: profile_O3
+  profile: default
   input_type: int8     # int8 / uint8 / float32
   output_type: float32    # int8 / uint8 / float32
   input_chpos: chfirst    # chlast / chfirst
   output_chpos: chfirst   # chlast / chfirst
-  target: stedgeai_n6 # host, stedgeai_host, stedgeai_n6
+  target: stedgeai_n6 # host, stedgeai_host, stedgeai_n6, stedgeai_h7p
 
 dataset:
   dataset_name: esc10
@@ -30,7 +33,6 @@ dataset:
   test_audio_path: ./datasets/ESC-50/audio 
   test_csv_path: ./datasets/ESC-50/meta/esc50.csv 
 
-  multi_label: False 
   use_garbage_class: False 
   n_samples_per_garbage_class: 2
   expand_last_dim: True
@@ -64,16 +66,15 @@ feature_extraction:
   norm: None
   htk : True
   to_db : False
-  include_last_patch: False
 
 tools:
    stedgeai:
-      path_to_stedgeai: C:/ST/STEdgeAI/4.0/Utilities/windows/stedgeai.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
  

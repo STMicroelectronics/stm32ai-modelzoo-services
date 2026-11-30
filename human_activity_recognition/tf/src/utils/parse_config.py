@@ -13,7 +13,7 @@ import re
 from hydra.core.hydra_config import HydraConfig
 from common.utils import postprocess_config_dict, check_config_attributes, parse_tools_section, parse_benchmarking_section, \
                          parse_mlflow_section, parse_top_level, parse_general_section, parse_training_section, get_class_names_from_file, \
-                         parse_deployment_section, check_hardware_type, parse_model_section
+                         parse_deployment_section, check_hardware_type, parse_model_section, set_full_dataset_name
 from omegaconf import OmegaConf, DictConfig
 from munch import DefaultMunch
 import tensorflow as tf
@@ -29,7 +29,7 @@ def _parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictC
         mode_groups (DictConfig): configuration dictionary
     '''
 
-    legal = ["dataset_name", "class_names", "classes_file_path", "training_path", "validation_path",
+    legal = ["dataset_name", "dataset_subsetname", "class_names", "classes_file_path", "training_path", "validation_path",
              "validation_split", "test_path", "test_split", "seed"]
 
     required = []
@@ -200,8 +200,18 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
                           output_dir = HydraConfig.get().runtime.output_dir)
     # Model section parsing
     if cfg.model:
-        legal = ["model_path", "model_name", "input_shape", "framework" ,"dropout"]
+        legal = ["model_path", "model_name", "input_shape", "framework" ,"dropout", "pretrained_dataset_name", "model_precision"]
         parse_model_section(cfg.model, cfg.operation_mode, mode_groups, legal=legal, required=[])
+        mode = cfg.operation_mode
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "float32"
+        set_full_dataset_name(cfg)
+
     # Select hardware_type from yaml information
     check_hardware_type(cfg,
                         mode_groups)

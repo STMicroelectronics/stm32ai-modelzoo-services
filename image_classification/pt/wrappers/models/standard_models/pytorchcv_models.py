@@ -24,7 +24,7 @@ def make_wrapper_func(model_name_zoo, model_name_library):
     )
     def wrapper_func(cfg):
         # Load imagenet model for this exceptional case
-        if cfg.model.pretrained_dataset == "imagenet" and cfg.model.pretrained:
+        if cfg.model.pretrained_dataset_name == "imagenet" and cfg.model.pretrained:
             # Loading model with imagenet weights
             model = ptcv_get_model(model_name_library, pretrained=cfg.model.pretrained)
             if cfg.dataset.num_classes != NUM_IMAGENET_CLASSES:

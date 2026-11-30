@@ -13,7 +13,7 @@ import argparse
 import numpy as np
 
 from tqdm             import tqdm
-from pycocotools.coco import COCO
+from faster_coco_eval import COCO
 
 
 def yolo_box_to_txt(box,f_name):
@@ -33,11 +33,16 @@ def yolo_box_to_txt(box,f_name):
 parser = argparse.ArgumentParser()
 parser.add_argument('--path', type=str, default='./',help='path to COCO dataset val or train')
 parser.add_argument('--pose', type=str, default='single',help='single or multi pose')
-parser.add_argument('--keypoints', type=str, default='17',help='17 or 13 keypoints')
+parser.add_argument('--keypoints', type=str, default='17',help='17 (COCO keypoints) or 13 (COCO keypoints with the 5 head keypoints merged into 1)')
 parser.add_argument('--outputdir', type=str, default='./output',help='output directory')
 params = parser.parse_args()
 
 KPTS        = int(params.keypoints)
+if KPTS not in (17, 13):
+    raise ValueError(f"This converter only supports 17 or 13 keypoints (received {KPTS}). To use another number of keypoints, "
+                     "convert your own annotations to the YOLO Darknet format (one line per pose: class x_center y_center "
+                     "width height then x y visibility for each keypoint, all normalized) and set `dataset.keypoints` "
+                     "in your configuration file.")
 COCO_origin = params.path
 COCO_year   = '2017'
 

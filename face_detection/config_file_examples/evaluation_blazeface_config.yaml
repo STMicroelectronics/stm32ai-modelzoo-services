@@ -4,11 +4,14 @@ general:
 operation_mode: evaluation
 
 model:
-  model_path: ../../stm32ai-modelzoo/face_detection/facedetect_front/Public_pretrainedmodel_public_dataset/widerface/blazeface_front_128/blazeface_front_128_int8.tflite
   model_type: facedetect_front
+  model_name: blazeface_front
+  input_shape: (128, 128, 3)
+  model_precision: w8a8_ptq
 
 dataset:
-  class_names: [person]
+  dataset_name: widerface
+  class_names: [face]
   test_path: /local/data/od_wider_face/test
 
 preprocessing:
@@ -26,8 +29,8 @@ postprocessing:
   max_detection_boxes: 100
   
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

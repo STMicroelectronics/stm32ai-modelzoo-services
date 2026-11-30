@@ -8,6 +8,13 @@ general:
 
 operation_mode: chain_tqe 
 
+model: 
+  framework: 'torch'
+  model_name: 'mnasnet_d050_pt' 
+  pretrained: True
+  input_shape: [3, 224, 224]
+  pretrained_dataset_name: "imagenet"
+
 dataset:
   class_names: ''
   classes_file_path: ./datasets/deployment_labels_imagenet.txt
@@ -68,13 +75,6 @@ data_augmentation:
   drop_connect: null
   drop_path: null
   drop_block: null
-
-model: 
-  framework: 'torch'
-  model_name: 'mnasnet_d050_pt' 
-  pretrained: True
-  pretrained_dataset: "imagenet"
-  input_shape: [3, 224, 224]
 
 training:
   epochs: 2
@@ -139,13 +139,11 @@ training:
 quantization:
    quantizer: Onnx_quantizer
    quantization_type: PTQ
-   quantization_input_type: uint8
-   quantization_output_type: float
    export_dir: quantized_models
 
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -14,41 +14,38 @@ import tensorflow as tf
 from pathlib import Path
 from omegaconf import DictConfig
 from object_detection.tf.src.datasets.utils import compute_labels_stats, compute_class_stats, \
-                    convert_dataset_to_yolo, convert_val_dataset_to_yolo, \
-                    add_tfs_files_to_dataset, load_subset_dataloaders
+                    load_voc_samples, load_subset_dataloaders
 from munch import DefaultMunch
 def load_pascal_voc_like(cfg: DictConfig,
                          image_size: tuple[int],
                          val_batch_size: int) -> dict:
     """
-    Load a Pascal VOC-format dataset and create TFS files.
+    Load a Pascal VOC-format dataset.
 
     This loader supports the official Pascal VOC layout and a custom split-based workflow:
       - Images remain in the source image directory/directories
-      - The .tfs files are generated in:
-          * raw_root/tfs_labels/train
-          * raw_root/tfs_labels/val
-          * raw_root/tfs_labels/test
+      - The annotations of each split (train, val, test) are parsed once and kept in memory,
+        they are fed to the data loaders without any intermediate file
 
     Supported workflows:
       1) Training:
          - train_images_path + train_annotations_path + train_split are required
          - explicit validation is optional:
              * val_images_path + val_annotations_path + val_split
-         - if explicit val is provided, TFS are generated in raw_root/tfs_labels/val
-         - otherwise validation is created later by splitting the training TFS set
+         - otherwise validation is created later by splitting the training set
+         - an explicit test set (test_images_path + test_annotations_path + test_split) is
+           also loaded; if absent, the validation set is reused as test set
 
       2) Evaluation-only:
          - test_images_path + test_annotations_path + test_split are required
-         - TFS are generated in raw_root/tfs_labels/test
 
     Args:
         cfg (DictConfig): Configuration object containing dataset parameters including:
-            - dataset.format: "pascal_voc" or "tfs"
+            - dataset.format: "voc"
             - dataset.dataset_name: Dataset name
             - dataset.class_names: List of class names to keep
             - dataset.exclude_unlabeled: Whether to drop unlabeled samples
-            - dataset.max_detections: Maximum number of detections per image
+            - dataset.max_gt: Maximum number of ground-truth boxes kept per image
             - dataset.train_images_path: Path to training images
             - dataset.train_annotations_path: Path to training Pascal VOC annotations
             - dataset.train_split: Path to ImageSets/Main/train.txt
@@ -75,8 +72,8 @@ def load_pascal_voc_like(cfg: DictConfig,
     mode_str = cfg.operation_mode.lower()
 
     mode_groups = DefaultMunch.fromDict({
-        "training": ["training", "chain_tqeb", "chain_tqe"],
-        "evaluation": ["evaluation", "chain_tqeb", "chain_tqe", "chain_eqe", "chain_eqeb"],
+        "training": ["training", "chain_tqeb", "chain_tqe", "model_search", "compression"],
+        "evaluation": ["evaluation", "chain_tqeb", "chain_tqe", "chain_eqe", "chain_eqeb", "model_search", "compression"],
         "quantization": ["quantization", "chain_tqeb", "chain_tqe", "chain_eqe", "chain_qb", "chain_eqeb", "chain_qd"],
         "benchmarking": ["benchmarking", "chain_tqeb", "chain_qb", "chain_eqeb"],
         "deployment": ["deployment", "chain_qd"],
@@ -84,10 +81,22 @@ def load_pascal_voc_like(cfg: DictConfig,
         "compression": ["compression"],
     })
 
-    if getattr(cfg.quantization, "operating_mode", None) == "full_auto":
-        for item in ["quantization", "chain_qd", "chain_qb"]:
-            if item not in mode_groups.evaluation:
-                mode_groups.evaluation.append(item)
+    # Conditional addition based on cfg.quantization.operating_mode
+    operating_mode = getattr(cfg.quantization, "operating_mode", None)
+    
+    # Mapping of operating_mode prefix -> items to add to the "evaluation" group
+    operating_mode_additions = {
+        "full_auto": ["quantization", "chain_qd", "chain_qb"],
+        "calib_dataset_search": ["quantization"],
+    }
+    
+    if operating_mode is not None:
+        for mode_prefix, additional_items in operating_mode_additions.items():
+            if operating_mode.startswith(mode_prefix):
+                for item in additional_items:
+                    if item not in mode_groups.evaluation:
+                        mode_groups.evaluation.append(item)
+                break  # stop once a matching mode is found
 
     def is_mode_in_group(group_name: str) -> bool:
         return mode_str in mode_groups.get(group_name, [])
@@ -103,19 +112,29 @@ def load_pascal_voc_like(cfg: DictConfig,
     dataset_format = getattr(cfg.dataset, "format", "").lower()
 
     exclude_unlabeled = getattr(cfg.dataset, "exclude_unlabeled", False)
-    max_detections = getattr(cfg.dataset, "max_detections", 20)
-    if max_detections is None:
-        max_detections = 20
+    max_gt = getattr(cfg.dataset, "max_gt", 20)
+    if max_gt is None:
+        max_gt = 20
 
+    class_names = getattr(cfg.dataset, "class_names", None)
 
-    def _derive_raw_root_from_path(path: str) -> str:
-        return os.path.dirname(os.path.abspath(path))
+    # Samples (image paths and labels) of the 'train', 'val' and 'test' splits
+    samples = {}
 
-    def _tfs_labels_dir(raw_root: str, split_name: str) -> str:
-        return os.path.join(raw_root, "tfs_labels", split_name)
+    def _load_split(split_name: str, images_path: str, annotations_path: str, split_file: str) -> None:
+        print(f"Loading the {split_name} dataset annotations...")
+        samples[split_name] = load_voc_samples(
+            images_path=images_path,
+            annotations_path=annotations_path,
+            split_file=split_file,
+            class_names=class_names,
+            exclude_unlabeled_images=exclude_unlabeled,
+            padded_labels_size=max_gt,
+        )
+        print(f"{split_name} dataset annotations loading completed.")
 
     if is_training or is_evaluation:
-        if dataset_format == "pascal_voc":
+        if dataset_format == "voc":
             if is_training:
                 train_images = getattr(cfg.dataset, "train_images_path", None)
                 train_annotations = getattr(cfg.dataset, "train_annotations_path", None)
@@ -127,56 +146,21 @@ def load_pascal_voc_like(cfg: DictConfig,
                 if not train_split or not os.path.isfile(train_split):
                     raise ValueError("dataset.train_split must point to a valid split file.")
 
-                raw_root = _derive_raw_root_from_path(train_images)
-                train_out = _tfs_labels_dir(raw_root, "train")
-                os.makedirs(train_out, exist_ok=True)
-                cfg.dataset.training_path = train_out
-
                 val_images = getattr(cfg.dataset, "val_images_path", None)
                 val_annotations = getattr(cfg.dataset, "val_annotations_path", None)
                 val_split = getattr(cfg.dataset, "val_split", None)
                 has_val = bool(val_images and val_annotations and val_split and os.path.isfile(val_split))
 
+                test_images = getattr(cfg.dataset, "test_images_path", None)
+                test_annotations = getattr(cfg.dataset, "test_annotations_path", None)
+                test_split = getattr(cfg.dataset, "test_split", None)
+                has_test = bool(test_images and test_annotations and test_split and os.path.isfile(test_split))
+
+                _load_split("train", train_images, train_annotations, train_split)
                 if has_val:
-                    raw_root_val = _derive_raw_root_from_path(val_images)
-                    val_out = _tfs_labels_dir(raw_root_val, "val")
-                    os.makedirs(val_out, exist_ok=True)
-                    cfg.dataset.validation_path = val_out
-                else:
-                    val_out = None
-
-                print("Starting Pascal VOC dataset conversion to YOLO Darknet format for training/validation...")
-                convert_dataset_to_yolo(cfg)
-                print("Pascal VOC dataset conversion for training/validation completed.\n")
-
-                print("Starting dataset analysis on training dataset...")
-                compute_class_stats(train_images, train_out, getattr(cfg.dataset, "dataset_name", None), "histograms")
-                compute_labels_stats(train_images, train_out, getattr(cfg.dataset, "dataset_name", None), "histograms")
-                print("Dataset analysis completed.\n")
-
-                print(f"Creating .tfs files for the training dataset in {train_out}...")
-                add_tfs_files_to_dataset(
-                    dataset_path=train_images,
-                    annotations_path=train_out,
-                    output_path=train_out,
-                    exclude_unlabeled_images=exclude_unlabeled,
-                    padded_labels_size=max_detections,
-                )
-                # Remove temporary txt labels
-                for path in glob.glob(os.path.join(train_out, "*.txt")):
-                    os.remove(path)
-
-                if val_out:
-                    print(f"Creating .tfs files for the validation dataset in {val_out}...")
-                    add_tfs_files_to_dataset(
-                        dataset_path=val_images,
-                        annotations_path=val_out,
-                        output_path=val_out,
-                        exclude_unlabeled_images=exclude_unlabeled,
-                        padded_labels_size=max_detections,
-                    )
-                    for path in glob.glob(os.path.join(val_out, "*.txt")):
-                        os.remove(path)
+                    _load_split("val", val_images, val_annotations, val_split)
+                if has_test:
+                    _load_split("test", test_images, test_annotations, test_split)
 
             if (not is_training) and is_evaluation:
                 test_images = getattr(cfg.dataset, "test_images_path", None)
@@ -189,32 +173,8 @@ def load_pascal_voc_like(cfg: DictConfig,
                 if not test_split or not os.path.isfile(test_split):
                     raise ValueError("dataset.test_split must point to a valid split file.")
 
-                raw_root = _derive_raw_root_from_path(test_images)
-                test_out = _tfs_labels_dir(raw_root, "test")
-                os.makedirs(test_out, exist_ok=True)
-                cfg.dataset.test_path = test_out
+                _load_split("test", test_images, test_annotations, test_split)
 
-                print("Converting Pascal VOC test split to YOLO Darknet format for evaluation...")
-                convert_val_dataset_to_yolo(cfg)
-                print("Pascal VOC test split conversion completed.\n")
-
-                print(f"Creating .tfs files for the evaluation dataset in {test_out}...")
-                add_tfs_files_to_dataset(
-                    dataset_path=test_images,
-                    annotations_path=test_out,
-                    output_path=test_out,
-                    exclude_unlabeled_images=exclude_unlabeled,
-                    padded_labels_size=max_detections,
-                )
-                for path in glob.glob(os.path.join(test_out, "*.txt")):
-                    os.remove(path)
-
-        elif dataset_format == "tfs":
-            print("Dataset format is 'tfs'. Skipping conversion and analysis steps.")
-            return load_subset_dataloaders(
-                cfg, is_training, is_evaluation, is_prediction, is_quantization,
-                image_size=image_size, val_batch_size=val_batch_size
-            )
         else:
             raise ValueError(f"Unsupported dataset format '{dataset_format}' for training/evaluation mode.")
 
@@ -225,14 +185,8 @@ def load_pascal_voc_like(cfg: DictConfig,
         if not os.path.exists(pred_path):
             raise ValueError(f"Prediction path {pred_path} does not exist")
 
-    if is_quantization:
-        quant_path = getattr(cfg.dataset, "quantization_path", None)
-        if not quant_path:
-            raise ValueError("cfg.dataset.quantization_path must be specified in quantization mode")
-        if not os.path.exists(quant_path):
-            raise ValueError(f"Quantization path {quant_path} does not exist")
-
     return load_subset_dataloaders(
         cfg, is_training, is_evaluation, is_prediction, is_quantization,
-        image_size=image_size, val_batch_size=val_batch_size
+        image_size=image_size, val_batch_size=val_batch_size,
+        samples=samples
     )

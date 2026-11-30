@@ -9,14 +9,18 @@
 
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
+import os
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import onnxruntime
 import numpy as np
+import tqdm
 from sklearn.metrics import accuracy_score, confusion_matrix
 
 from common.evaluation import model_is_quantized, predict_onnx
-from common.utils import tf_dataset_to_np_array
+from common.utils import ai_runner_interp, ai_interp_input_quant, ai_interp_outputs_dequant, tf_dataset_to_np_array
 from common.utils.visualize_utils import plot_confusion_matrix
+from arc_fault_detection.tf.src.utils import ai_runner_invoke
 import onnx
 
 
@@ -35,6 +39,21 @@ class AFDONNXEvaluator:
         self.cfg = cfg
         self.model = model
         self.dataloaders = dataloaders
+
+    def _get_target(self) -> str:
+        """
+        Retrieves the evaluation target from the configuration.
+        """
+        if self.cfg.evaluation and self.cfg.evaluation.target:
+            return self.cfg.evaluation.target
+        return "host"
+
+    def _get_ai_runner_interpreter(self, target: str):
+        """
+        Retrieves the AI runner interpreter for the specified target ('host' returns None).
+        """
+        name_model = os.path.basename(self.cfg.model.model_path)
+        return ai_runner_interp(target, name_model)
 
     def _resolve_eval_dataset(self):
         """
@@ -78,12 +97,27 @@ class AFDONNXEvaluator:
 
         model_path = getattr(self.model, "model_path", None)           
         self._sanitize_onnx_opset_imports(onnx_model_path=model_path, target_opset=17)
-        session = onnxruntime.InferenceSession(model_path)
         # Evaluate the model on the input data
         data, labels = tf_dataset_to_np_array(eval_ds, nchw=False)
-        preds = predict_onnx(session, data)
-        y_pred = np.argmax(preds, axis=-1).flatten()
         labels = labels.flatten()
+
+        target = self._get_target()
+        if target == "host":
+            session = onnxruntime.InferenceSession(model_path)
+            preds = predict_onnx(session, data)
+            y_pred = np.argmax(preds, axis=-1).flatten()
+        elif target in ("stedgeai_host", "stedgeai_h7p"):
+            # On-target/emulated inference only supports one sample per inference
+            ai_runner_interpreter = self._get_ai_runner_interpreter(target)
+            preds_list = []
+            for sample in tqdm.tqdm(data, total=data.shape[0]):
+                sample_proc = ai_interp_input_quant(ai_runner_interpreter, sample[None], '.onnx')
+                raw_out = ai_runner_invoke(sample_proc, ai_runner_interpreter)
+                preds_list.append(ai_interp_outputs_dequant(ai_runner_interpreter, [raw_out])[0])
+            preds = np.concatenate(preds_list, axis=0)
+            y_pred = np.argmax(preds, axis=-1).flatten()
+        else:
+            raise ValueError(f"\nUnsupported evaluation target: {target}")
         # Compute the accuracy
         eval_accuracy = round(accuracy_score(labels, y_pred) * 100, 2)
         model_type = 'Quantized' if model_is_quantized(model_path) else 'Float'

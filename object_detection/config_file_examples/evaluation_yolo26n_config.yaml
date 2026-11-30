@@ -1,0 +1,36 @@
+operation_mode: evaluation
+
+model:
+  model_type: yolo26n
+  model_name: yolo26n
+  input_shape: [3, 256, 256]
+  model_precision: float32
+
+dataset:
+  format: darknet_yolo
+  dataset_name: coco
+  dataset_subsetname: person
+  class_names: [person]
+  test_images_path: /local/data/mini_od_person/test/images
+  test_annotations_path: /local/data/mini_od_person/test/annotations
+
+preprocessing:
+  rescaling: { scale: 1/255, offset: 0 }
+  resizing:
+    aspect_ratio: fit
+    interpolation: nearest
+  color_mode: rgb
+
+postprocessing:
+  confidence_thresh: 0.001
+  NMS_thresh: 0.5
+  IoU_eval_thresh: 0.5
+  plot_metrics: True   # Plot precision versus recall curves. Default is False.
+  max_detection_boxes: 100
+
+mlflow:
+   uri: ./experiments_outputs/mlruns
+
+hydra:
+   run:
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

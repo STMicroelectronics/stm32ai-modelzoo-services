@@ -21,6 +21,7 @@ warnings.filterwarnings("ignore")
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 import onnxruntime
 import tensorflow as tf
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import tqdm
 from sklearn.metrics import accuracy_score, confusion_matrix
@@ -277,7 +278,11 @@ def _evaluate_tflite_quantized_model_reid(cfg: DictConfig = None,
         target = "host"
     model_name = os.path.basename(quantized_model_path)
     ai_runner_interpreter = ai_runner_interp(target,model_name)
-    interpreter_quant = tf.lite.Interpreter(model_path=quantized_model_path, num_threads=num_threads)
+#    interpreter_quant = tf.lite.Interpreter(model_path=quantized_model_path, num_threads=num_threads)
+    # XNNPACK fails to prepare some quantized graphs; use built-in kernels without default delegates.
+    interpreter_quant = tf.lite.Interpreter(
+        model_path=quantized_model_path, num_threads=num_threads,
+        experimental_op_resolver_type=tf.lite.experimental.OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES)
     interpreter_quant.allocate_tensors()
     input_details = interpreter_quant.get_input_details()[0]
     input_index_quant = input_details["index"]

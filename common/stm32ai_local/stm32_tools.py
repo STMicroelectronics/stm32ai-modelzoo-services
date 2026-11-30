@@ -10,11 +10,13 @@ STM AI driver - STM32 tools (helpers)
 """
 
 import logging
+import re
 import shutil
+import subprocess
 import os
 import sys
 from pathlib import Path
-from typing import Union, Tuple, List
+from typing import Union, Tuple, List, Optional, Dict
 
 from .utils import _LOGGER_NAME_, STMAIC_DEBUG_ENV, run_shell_cmd
 
@@ -42,6 +44,18 @@ def _get_app(exec_name: str, env_var: str) -> Union[Tuple[str, Path, str], None]
     return None
 
 
+def _parse_tool_version(lines: List[str]) -> Optional[Tuple[int, int, int]]:
+    """Extract the (major, minor, patch) version from a tool output"""
+    version_re = re.compile(r'(?<![\d.])v?(\d+)\.(\d+)(?:\.(\d+))?', re.IGNORECASE)
+    # Lines mentioning the tool/version are checked first to avoid matching unrelated numbers
+    preferred = [line for line in lines if re.search(r'sign|version', line, re.IGNORECASE)]
+    for line in preferred + lines:
+        match = version_re.search(line)
+        if match:
+            return int(match.group(1)), int(match.group(2)), int(match.group(3) or 0)
+    return None
+
+
 class STM32Tools:
     """Object to handle the STM32 tools (singleton object)"""
 
@@ -64,6 +78,7 @@ class STM32Tools:
             self._make = _get_app(STM32Tools.MAKE_ALT, '')
         self._cube_prg = _get_app(STM32Tools.CUBE_PROGRAMMER, 'STM32_CUBE_PROG_EXE')
         self._signing_tool = _get_app(STM32Tools.CUBE_SIGNING_TOOL, 'STM32_SIGNINGTOOL_CLI')
+        self._signing_tool_versions: Dict[str, Optional[Tuple[int, int, int]]] = {}
         self._platform = sys.platform
 
         if self._cube_ide_drv:
@@ -150,6 +165,41 @@ class STM32Tools:
         """Return CUBE Signing tool information"""
         self._second_chance()
         return self._signing_tool
+
+    def get_cube_signing_tool_version(self, exec_cmd: Optional[str] = None) -> Optional[Tuple[int, int, int]]:
+        """Return the (major, minor, patch) version of the CUBE Signing tool, None if unknown
+
+        exec_cmd: executable to query, by default the detected CUBE Signing tool is used
+        """
+        if not exec_cmd:
+            signing_tool = self.get_cube_signing_tool()
+            if not signing_tool:
+                return None
+            exec_cmd = str(signing_tool[0])
+        exec_cmd = exec_cmd.strip().strip('"\'')
+
+        if exec_cmd in self._signing_tool_versions:
+            return self._signing_tool_versions[exec_cmd]
+
+        version = None
+        try:
+            proc = subprocess.run([shutil.which(exec_cmd) or exec_cmd, '--version'],
+                                  stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT,
+                                  universal_newlines=True,
+                                  timeout=30,
+                                  check=False)
+            version = _parse_tool_version(proc.stdout.splitlines())
+        except (OSError, subprocess.SubprocessError) as excep_:
+            logger.debug(f'unable to retrieve the version of "{exec_cmd}": {excep_}')
+
+        if version:
+            logger.debug(f'{STM32Tools.CUBE_SIGNING_TOOL} version: {".".join(str(v) for v in version)}')
+        else:
+            logger.warning(f'Unable to detect the version of the signing tool "{exec_cmd}"')
+
+        self._signing_tool_versions[exec_cmd] = version
+        return version
 
     def get_compiler(self):
         """Return ARM compiler information"""

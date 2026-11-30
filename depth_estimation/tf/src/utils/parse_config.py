@@ -16,9 +16,7 @@ from common.utils import (
         aspect_ratio_dict, postprocess_config_dict, check_config_attributes, parse_tools_section, 
         parse_benchmarking_section, parse_mlflow_section, parse_quantization_section, parse_general_section, 
         parse_top_level, parse_random_periodic_resizing, parse_training_section, parse_prediction_section,
-        parse_deployment_section, check_hardware_type, parse_evaluation_section, parse_model_section)
-
-
+        parse_deployment_section, check_hardware_type, parse_evaluation_section, parse_model_section, set_full_dataset_name)
 
 
 def parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictConfig = None, hardware_type: str = None) -> None:
@@ -36,7 +34,7 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictCo
                 None
         """
 
-    legal = ["dataset_name", "training_path", "training_masks_path",
+    legal = ["dataset_name", "dataset_subsetname", "training_path", "training_masks_path",
              "validation_path", "validation_masks_path","validation_split",
              "test_path", "test_masks_path", "prediction_path",
              "quantization_path", "quantization_split",
@@ -203,9 +201,20 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
                     legal=legal)
     print(f"[INFO] : Running `{cfg.operation_mode}` operation mode")
     cfg.use_case = 'depth_estimation'
+    
     # Model section parsing
-    legal=["framework", "model_type", "model_name", "input_shape", "model_path"]
-    parse_model_section(cfg.model, mode=cfg.operation_mode, mode_groups=mode_groups, legal=legal, required=[])
+    legal=["framework", "model_type", "model_name", "input_shape", "model_path", "model_precision", "pretrained_dataset_name"]
+    mode = cfg.operation_mode
+    if cfg.model: 
+        parse_model_section(cfg.model, mode=cfg.operation_mode, mode_groups=mode_groups, legal=legal, required=[])
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "w8a8_ptq"
+        set_full_dataset_name(cfg)
 
     # General section parsing
     if not cfg.general:

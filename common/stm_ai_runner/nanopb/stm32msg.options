@@ -8,7 +8,7 @@
 
 reqMsg.name max_size:64
 
-logMsg.str max_size:128
+logMsg.str max_size:256
 
 // v3.0
 aiModelInfoMsg.name max_size:64
@@ -17,6 +17,6 @@ aiModelInfoMsg.compile_datetime max_size:64
 // v3.1
 aiModelInfoMsg.runtime_desc max_size:64
 
-aiTensorDescMsg.name max_size:64
-aiOperatorMsg.name max_size:64
+aiTensorDescMsg.name max_size:128
+aiOperatorMsg.name max_size:128
 

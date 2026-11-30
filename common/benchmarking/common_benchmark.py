@@ -17,6 +17,7 @@ import functools
 from subprocess import Popen
 import requests
 from typing import List, Union, Optional, Tuple, Dict
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
@@ -271,6 +272,8 @@ def benchmark_model(board_name: str = None,
         if "STM32N6" in board_name:
             command = f"{path_to_stm32ai} generate --target stm32n6 -m {model_path} -v 0 --output {stm32ai_output} --workspace {stm32ai_output} --optimization {optimization}"
             # command = f"{path_to_stm32ai} generate --target stm32n6 -m {model_path} --st-neural-art user_neuralart.json"
+        elif "STM32H7P" in board_name:
+            command = f"{path_to_stm32ai} generate --target stm32h7 -m {model_path} -v 0 --output {stm32ai_output} --workspace {stm32ai_output} --optimization {optimization}"
         elif "U3C5" in board_name:
             command = f"{path_to_stm32ai} generate --target stm32u3 -m {model_path} --hsp {hsp} -v 0 --output {stm32ai_output} --workspace {stm32ai_output} --optimization {optimization}"
         else:
@@ -470,6 +473,8 @@ def _cloud_benchmark(ai: Stm32Ai = None, model_path: str = None, board_name: str
     elif "STM32N6" in board_name:
 #        stmai_params = CliParameters(model=model_name, target='stm32n6', stNeuralArt='default', atonnOptions=AtonParameters())
         stmai_params = CliParameters(model=model_name, target='stm32n6', stNeuralArt='default', atonnOptions=AtonParameters(enable_epoch_controller=True))
+    elif "STM32H7P" in board_name:
+        stmai_params = CliParameters(model=model_name, target='stm32h7', stNeuralArt='default', atonnOptions=AtonParameters(enable_epoch_controller=True))
     elif "U3C5" in board_name:
         stmai_params = CliParameters(model=model_name, target='stm32u3', hsp=hsp, fromModel=get_model_name_output)
     else:

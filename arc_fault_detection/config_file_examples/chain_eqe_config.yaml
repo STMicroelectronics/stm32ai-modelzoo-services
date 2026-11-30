@@ -7,12 +7,12 @@ general:
   gpu_memory_limit: 4
   deterministic_ops: True
 
-model:
-  model_path: ../../stm32ai-modelzoo/arc_fault_detection/st_conv/ST_pretrainedmodel_custom_dataset/afd_test_bench_dataset/st_conv_freq_4channels_512/st_conv_freq_4channels_512.keras
-
 operation_mode: chain_eqe
-#choices=['benchmarking', 'evaluation', 'training', 'quantization', 'prediction',
-#        'chain_tb','chain_tbqeb','chain_tqe','chain_eqe','chain_qb','chain_eqeb']
+
+model:
+  model_name: st_conv_freq
+  input_shape: (4, 512, 1)
+  model_precision: float32   # Only used to get the right checkpoint for evaluation or prediction for instance - not used for quantization
 
 dataset:
   dataset_name: afd_test_bench  # AFD dataset name
@@ -38,14 +38,11 @@ quantization:
   quantization_type: PTQ
   quantization_input_type: int8
   quantization_output_type: int8
-  granularity: per_channel                     # Optional, defaults to "per_channel". 
-  optimize:  False                        # Optional, defaults to False.
-  target_opset:  17                    # Optional, defaults to 17. Only used for ONNX quantization
   export_dir: quantized_models
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -32,3 +32,4 @@ def prepare_kwargs_for_model(cfg: DictConfig):
         'num_classes': getattr(cfg.dataset, 'num_classes', None),
     }
     return model_kwargs
+

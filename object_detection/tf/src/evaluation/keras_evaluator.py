@@ -8,18 +8,22 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 import os
+import json
 import tqdm
 import tensorflow as tf
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import matplotlib.pyplot as plt
+from faster_coco_eval import COCO, COCOeval_faster
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
 from timeit import default_timer as timer
 from datetime import timedelta
 from tabulate import tabulate
+from pathlib import Path
 
-from object_detection.tf.src.postprocessing import get_detections
-from object_detection.tf.src.utils import ObjectDetectionMetricsData, calculate_objdet_metrics, calculate_average_metrics
+from object_detection.tf.src.postprocessing import get_detections, nms_box_filtering
+from object_detection.tf.src.utils import calculate_average_metrics
 from common.utils import log_to_file, count_h5_parameters
 
 
@@ -38,6 +42,7 @@ class KerasModelEvaluator:
         self.model = model
         self.test_ds = dataloaders['test']
         self.valid_ds = dataloaders['valid']
+        self.test_gt = dataloaders.get('test_gt')
         self.output_dir = HydraConfig.get().runtime.output_dir
         self.class_names = cfg.dataset.class_names
         self.display_figures = cfg.general.display_figures
@@ -51,9 +56,13 @@ class KerasModelEvaluator:
         if self.test_ds:
             self.eval_ds = self.test_ds
             self.name_ds = "test_set"
-        else:
+        elif self.valid_ds:
             self.eval_ds = self.valid_ds
             self.name_ds = "validation_set"
+        else:
+            print("No eval ds")
+            
+            
 
     def _display_objdet_metrics(self, metrics, class_names):
         table = []
@@ -123,7 +132,7 @@ class KerasModelEvaluator:
         num_detections = 0
 
         start_time = timer()
-
+        coco_predictions = []
         for i, data in enumerate(tqdm.tqdm(self.eval_ds)):
             images, gt_labels = data
             image_size = tf.shape(images)[1:3]
@@ -131,47 +140,93 @@ class KerasModelEvaluator:
             predictions = self.model(images)
 
             boxes, scores = get_detections(self.cfg, predictions, image_size)
+            #=========================================================================================================
+            nmsed_boxes, nmsed_scores, nmsed_classes = nms_box_filtering(
+                boxes, scores,
+                max_boxes=cpp.max_detection_boxes,
+                score_threshold=cpp.confidence_thresh,
+                iou_threshold=cpp.NMS_thresh,
+            )
+            nmsed_boxes = nmsed_boxes.numpy()    # [batch, max_boxes, 4]  x1y1x2y2 norm
+            nmsed_scores = nmsed_scores.numpy()  # [batch, max_boxes]
+            nmsed_classes = nmsed_classes.numpy()  # [batch, max_boxes]
 
-            if i == 0:
-                num_detections = boxes.shape[1]
-                metrics_data = ObjectDetectionMetricsData(
-                    num_labels, cpp.max_detection_boxes, len(self.class_names),
-                    num_detections, dataset_size, batch_size
-                )
+            img_h_model, img_w_model = image_size[0], image_size[1]
+            current_batch_size = nmsed_boxes.shape[0]
 
-            metrics_data.add_data(gt_labels, boxes, scores)
-            metrics_data.update_batch_index(i, cpp.confidence_thresh, cpp.NMS_thresh, image_size)
+            # Extract img_id from GT labels: shape [batch, num_labels, 8] for TF,
+            # layout: [img_id, img_width, img_height, class_id, x, y, w, h]
+            batch_img_ids     = [int(gt_labels[b, 0, 0]) for b in range(current_batch_size)]
+            batch_img_widths  = [int(gt_labels[b, 0, 1]) for b in range(current_batch_size)]
+            batch_img_heights = [int(gt_labels[b, 0, 2]) for b in range(current_batch_size)]
+
+            for b in range(current_batch_size):
+                img_id   = batch_img_ids[b]
+                img_w_og = batch_img_widths[b]  if batch_img_widths[b]  > 1 else img_w_model
+                img_h_og = batch_img_heights[b] if batch_img_heights[b] > 1 else img_h_model
+                for d in range(nmsed_boxes.shape[1]):
+                    score = float(nmsed_scores[b, d])
+                    if score == 0.0:
+                        continue
+                    x1_n, y1_n, x2_n, y2_n = nmsed_boxes[b, d]
+                    coco_predictions.append({
+                        "image_id": img_id,
+                        "category_id": int(nmsed_classes[b, d]) + 1,  # 1-based to match GT
+                        "bbox": [
+                            round(float(x1_n) * img_w_og, 2),
+                            round(float(y1_n) * img_h_og, 2),
+                            round(float(x2_n - x1_n) * img_w_og, 2),
+                            round(float(y2_n - y1_n) * img_h_og, 2),
+                        ],
+                        "score": round(score, 4),
+                    })
+
+            #=========================================================================================================
 
         end_time = timer()
         eval_run_time = int(end_time - start_time)
         print("Evaluation run time: " + str(timedelta(seconds=eval_run_time)))
 
-        groundtruths, detections = metrics_data.get_data()
-        metrics = calculate_objdet_metrics(groundtruths, detections, cpp.IoU_eval_thresh)
+        #==============================================================================================================
 
-        self._display_objdet_metrics(metrics, self.class_names)
+        # Save COCO predictions JSON
+        """coco_pred_path = os.path.join(self.output_dir, "coco_pred_tmp.json")
+        with open(coco_pred_path, "w") as f:
+            json.dump(coco_predictions, f, indent=2)
+        print(f"COCO predictions saved to {coco_pred_path} ({len(coco_predictions)} detections)")"""
 
-        log_to_file(self.output_dir, f"Keras object detection model dataset used: {self.cfg.dataset.dataset_name}")
+        # --- COCO mAP evaluation via faster_coco_eval ---
+        ap_50_95=0
+        ap_50=0
+        if not coco_predictions:
+            print("[WARN] No predictions — skipping COCO evaluation.")
+        elif self.test_gt is None:
+            print("[WARN] No ground truth available — skipping COCO evaluation.")
+        else:
+            coco_gt = COCO()
+            coco_gt.dataset = self.test_gt
+            coco_gt.createIndex()
 
-        mpre, mrec, mAP = calculate_average_metrics(metrics)
-        model_type = "float"
-        log_to_file(self.output_dir, "{}_model_mpre: {:.1f}".format(model_type, 100 * mpre))
-        log_to_file(self.output_dir, "{}_model_mrec: {:.1f}".format(model_type, 100 * mrec))
-        log_to_file(self.output_dir, "{}_model_map: {:.1f}".format(model_type, 100 * mAP))
-        
-        # Log metrics in mlflow
-        mlflow.log_metric(f"{model_type}_model_mpre", round(100 * mpre, 2))
-        mlflow.log_metric(f"{model_type}_model_mrec", round(100 * mrec, 2))
-        mlflow.log_metric(f"{model_type}_model_mAP", round(100 * mAP, 2))
+            coco_dt = coco_gt.loadRes(coco_predictions)
+            evaluator = COCOeval_faster(coco_gt, coco_dt, "bbox")
+            evaluator.evaluate()
+            evaluator.accumulate()
+            evaluator.summarize()
 
-        if self.cfg.postprocessing.plot_metrics:
-            print("\nPlotting precision versus recall curves")
-            plots_dir = os.path.join(self.output_dir, "precision_vs_recall_curves", os.path.basename(getattr(self.model, "model_path", "keras_model")))
-            print("Plots directory:", plots_dir)
-            self._plot_precision_versus_recall(metrics, self.class_names, plots_dir)
+            ap_50_95 = float(evaluator.stats[0])
+            ap_50    = float(evaluator.stats[1])
 
-        print('[INFO] : Evaluation complete.')
-        return metrics
+            print("\n--- COCO mAP ---")
+            print(f"  AP@[0.50:0.95] : {ap_50_95:.4f}")
+            print(f"  AP@0.50        : {ap_50:.4f}")
+            log_to_file(self.output_dir, f"Keras object detection model dataset used: {self.cfg.dataset.dataset_name}")
+            model_type = "float"
+            log_to_file(self.output_dir, f"{model_type}_model_AP_50_95: {ap_50_95:.4f}")
+            log_to_file(self.output_dir, f"{model_type}_model_AP_50: {ap_50:.4f}")
+            mlflow.log_metric(f"{model_type}_model_AP_50_95", round(100 * ap_50_95, 4))
+            mlflow.log_metric(f"{model_type}_model_AP_50",    round(100 * ap_50,    4))
+        #==============================================================================================================
+        return {"ap_50_95": ap_50_95, "ap_50": ap_50}
 
     def evaluate(self):
         """
@@ -182,19 +237,3 @@ class KerasModelEvaluator:
         """
         self._prepare_evaluation()
         return self._run_evaluate()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

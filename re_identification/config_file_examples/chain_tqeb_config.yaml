@@ -6,6 +6,8 @@ general:
   global_seed: 127
   gpu_memory_limit: 8
 
+operation_mode: chain_tqeb
+
 model:
   model_name: mobilenetv1_a025 
   # choices: ['efficientnetv2b0', 'efficientnetv2b1', 'efficientnetv2b2', 'efficientnetv2b3', 'efficientnetv2s',
@@ -14,17 +16,15 @@ model:
   #           'resnet50v2', 'resnet8', 'resnet20', 'resnet32', 
   #           'osnet_a025', 'osnet_a050', 'osnet_a075', 'osnet_a100']
   input_shape: (256, 128, 3)
-  pretrained:         # Optional, Bool 
-
-operation_mode: chain_tqeb
+  pretrained:  True
 
 dataset:
-  dataset_name: DeepSportradar
-  training_path: ./datasets/DeepSportradar-ReID/reid_training  # Mandatory
+  dataset_name: deepsportradar
+  training_path: ./datasets/deepsportradar/reid_training  # Mandatory
   validation_path:        # Optional
   validation_split: 0.2   # Optional, default value is 0.2
-  test_query_path:        ./datasets/DeepSportradar-ReID/reid_test/query
-  test_gallery_path:      ./datasets/DeepSportradar-ReID/reid_test/gallery
+  test_query_path:        ./datasets/deepsportradar/reid_test/query
+  test_gallery_path:      ./datasets/deepsportradar/reid_test/gallery
   quantization_path:      # Optional
   quantization_split:     0.1  # Optional, default value is 0.05
   check_image_files: False  # Optional, set it to True if you want to check that all the image files can be read successfully
@@ -59,7 +59,7 @@ training:
   frozen_layers: None
   dropout: 0.25
   batch_size: 128
-  epochs: 200
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.01
@@ -83,7 +83,6 @@ training:
 evaluation:
   reid_distance_metric: cosine  # Optional, choices=['euclidean', 'cosine'], default is 'cosine'
 
-
 quantization:
   quantizer: Onnx_quantizer
   quantization_type: PTQ
@@ -100,12 +99,12 @@ tools:
   stedgeai:
     optimization: balanced
     on_cloud: True
-    path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-  path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

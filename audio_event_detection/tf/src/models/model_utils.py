@@ -31,6 +31,7 @@ def prepare_kwargs_for_model(cfg: DictConfig):
         "kernel_regularizer": None,
 
     }
+    model_kwargs.update(getattr(cfg.model, 'custom_model_kwargs', None) or {})
     return model_kwargs
     
 def add_head(num_classes, backbone, add_flatten=True, trainable_backbone=True, activation=None,

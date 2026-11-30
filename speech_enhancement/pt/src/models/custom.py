@@ -18,3 +18,9 @@ class Custom(nn.Module):
 
     def forward(self, x):
         pass
+
+def get_custom(**kwargs):
+    model = Custom(
+        **kwargs,
+    )
+    return model

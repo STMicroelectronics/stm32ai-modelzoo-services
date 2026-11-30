@@ -9,6 +9,7 @@ import numpy as np
 import os
 import tensorflow as tf
 import onnx
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import tqdm
 from common.utils import log_to_file

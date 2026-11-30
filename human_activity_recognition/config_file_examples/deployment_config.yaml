@@ -3,6 +3,11 @@ general:
 
 operation_mode: deployment
 
+model:
+#  model_path: ../../stm32ai-modelzoo/human_activity_recognition/st_ign/ST_pretrainedmodel_custom_dataset/mobility_v1/st_ign_wl_24/st_ign_wl_24.keras # mandatory
+  model_name: st_ign  # choices=['st_ign', 'st_gmp', 'custom_model']
+  input_shape: (24, 3, 1)
+  
 dataset:
   dataset_name: mobility_v1 # mandatory
   class_names: [Stationary,Walking,Jogging,Biking] # optional: if not provided automatically loaded based on the dataset_name
@@ -12,15 +17,12 @@ preprocessing: # Mandatory
   gravity_rot_sup: True # mandatory
   normalization: False # mandatory
 
-model:
-  model_path: ../../stm32ai-modelzoo/human_activity_recognition/st_ign/ST_pretrainedmodel_custom_dataset/mobility_v1/st_ign_wl_24/st_ign_wl_24.keras # mandatory
-
 tools:
   stedgeai:
     optimization: balanced
     on_cloud: False
-    path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-  path_to_cubeIDE: C:/ST/STM32CubeIDE_1.17.0/STM32CubeIDE/stm32cubeide.exe
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 deployment:
   c_project_path: ../application_code/sensing/STM32U5/
@@ -31,8 +33,8 @@ deployment:
     board: B-U585I-IOT02A
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

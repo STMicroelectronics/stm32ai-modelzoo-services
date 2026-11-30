@@ -20,7 +20,7 @@ import logging
 
 
 from common.utils import log_to_file, log_last_epoch_history, LRTensorBoard, check_training_determinism, \
-                         model_summary, collect_callback_args, vis_training_curves
+                         model_summary, collect_callback_args, vis_training_curves, get_full_model_path
 from common.training import get_optimizer, lr_schedulers
 from audio_event_detection.tf.src.utils import get_loss, AED_CUSTOM_OBJECTS
 from audio_event_detection.tf.src.data_augmentation import get_data_augmentation
@@ -153,9 +153,9 @@ class AEDTrainer:
         """
         self.cfg = cfg
         self.model = model
-        self.train_ds = dataloaders['train_ds']
+        self.train_ds = dataloaders['train']
 
-        self.val_ds = dataloaders['val_ds']
+        self.val_ds = dataloaders['valid']
         self.val_clip_labels = dataloaders['val_clip_labels']
 
         self.output_dir = HydraConfig.get().runtime.output_dir
@@ -213,9 +213,13 @@ class AEDTrainer:
         self.best_model.compile(loss=get_loss(multi_label=self.cfg.dataset.multi_label),
                         metrics=['accuracy'])
         best_model_path = Path(self.output_dir) / self.saved_models_dir / "best_model.keras"
+        full_model_path = get_full_model_path(cfg=self.cfg,
+                                              output_extension="keras",
+                                              action="training")
         self.best_model.save(best_model_path)
         setattr(self.best_model, 'model_path', str(best_model_path))
-
+        self.best_model.save(full_model_path)
+        setattr(self.best_model, 'model_path', str(full_model_path))
 
     def _fit(self):
         """

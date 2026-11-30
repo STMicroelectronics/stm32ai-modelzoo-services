@@ -9,6 +9,11 @@ general:
 operation_mode: chain_tb
 #choices=['benchmarking', 'deployment', 'evaluation', 'training', 'chain_tb']
 
+model:
+  model_name: st_ign  # choices=['st_ign', 'st_gmp', 'custom_model']
+  input_shape: (24, 3, 1)
+  dropout: 0.5                     # Optional, only used for `st_ign` or `st_gmp` model use it if you want a dropout layer to be included in the model
+
 dataset:
   dataset_name: wisdm  # wisdm or mobility_v1
   class_names: [Jogging,Stationary,Stairs,Walking] #[Stationary,Walking,Jogging,Biking] for mobility_v1 #[Jogging,Stationary,Stairs,Walking] for WISDM 
@@ -22,11 +27,6 @@ dataset:
 preprocessing:
   gravity_rot_sup: True
   normalization: False
-
-model:
-  model_name: st_ign  # choices=['st_ign', 'st_gmp', 'custom_model']
-  input_shape: (24, 3, 1)
-  dropout: 0.5                     # Optional, only used for `st_ign` or `st_gmp` model use it if you want a dropout layer to be included in the model
 
 training:
   # frozen_layers: (0:-1)            # Optional, use if you want to freeze some layers (by default all layers are trainable)
@@ -68,8 +68,8 @@ deployment:
     board: B-U585I-IOT02A
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -5,24 +5,25 @@ general:
   global_seed: 127
   display_figures: False
 
+operation_mode: training
+
 model:
   model_type: deeplab
   model_name: st_deeplabv3_mnv2_a050_s16_asppv2
   input_shape: (416, 416, 3)
 
-operation_mode: training
-
 dataset:
-  dataset_name: person_coco_2017_pascal_voc_2012
+  dataset_name: coco_voc
+  dataset_subsetname: person
   class_names: ["background", "person"]
 
-  training_path: ./datasets/person_coco2017_voc2012_train_val/JPEGImages
-  training_masks_path: ./datasets/person_coco2017_voc2012_train_val/SegmentationClassAug
-  training_files_path: ./datasets/person_coco2017_voc2012_train_val/ImageSets/Segmentation/trainaug.txt
+  train_images_path: ./datasets/person_coco2017_voc2012_train_val/JPEGImages
+  train_annotations_path: ./datasets/person_coco2017_voc2012_train_val/SegmentationClassAug
+  train_files_path: ./datasets/person_coco2017_voc2012_train_val/ImageSets/Segmentation/trainaug.txt
 
-  validation_path: ./datasets/person_coco2017_voc2012_train_val/JPEGImages
-  validation_masks_path: ./datasets/person_coco2017_voc2012_train_val/SegmentationClassAug
-  validation_files_path: ./datasets/person_coco2017_voc2012_train_val/ImageSets/Segmentation/val.txt
+  val_images_path: ./datasets/person_coco2017_voc2012_train_val/JPEGImages
+  val_annotations_path: ./datasets/person_coco2017_voc2012_train_val/SegmentationClassAug
+  val_files_path: ./datasets/person_coco2017_voc2012_train_val/ImageSets/Segmentation/val.txt
   validation_split: 
   
 preprocessing:
@@ -61,8 +62,8 @@ training:
       patience: 60
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -33,13 +33,13 @@ class BaseAEDPredictor:
         model : tf.keras.Model
             Model used to generate predictions.
         dataloaders : dict
-            Dictionary with keys `pred_ds`, `pred_clip_labels`, `pred_filenames`.
+            Dictionary with keys `predict`, `pred_clip_labels`, `pred_filenames`.
         """
 
         self.cfg = cfg
         self.model = model
         self.dataloaders = dataloaders
-        self.pred_ds = self.dataloaders["pred_ds"]
+        self.pred_ds = self.dataloaders["predict"]
         self.clip_labels = self.dataloaders["pred_clip_labels"]
         self.filenames = self.dataloaders["pred_filenames"]
         if not self.filenames:

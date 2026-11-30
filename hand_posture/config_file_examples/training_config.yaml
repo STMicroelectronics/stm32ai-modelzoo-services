@@ -13,7 +13,8 @@ model:
   input_shape: (8, 8, 2)
   
 dataset:
-  dataset_name: ST_handposture_dataset
+  dataset_name: st_vl53l8cx
+  dataset_subsetname: 8classes
   class_names: [None, Like, Dislike, FlatHand, Fist, Love, BreakTime, CrossHands]
   training_path: ./datasets/ST_VL53L8CX_handposture_dataset
   validation_path:
@@ -34,7 +35,7 @@ training:
   frozen_layers:
   dropout: 0.2
   batch_size: 32
-  epochs: 1000
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.01
@@ -50,8 +51,8 @@ training:
       patience: 40
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

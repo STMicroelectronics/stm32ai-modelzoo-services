@@ -13,9 +13,11 @@ import hydra
 import warnings
 warnings.filterwarnings("ignore")
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 
 import tensorflow as tf
 from omegaconf import DictConfig
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import argparse
 from clearml import Task
@@ -26,6 +28,8 @@ sys.path.append(os.path.dirname(SCRIPT_DIR))
 from api import get_model, get_dataloaders, get_quantizer, get_trainer, get_evaluator, get_predictor
 from common.utils import mlflow_ini, set_gpu_memory_limit, get_random_seed, display_figures, log_to_file
 from common.benchmarking import benchmark, cloud_connect
+from common.evaluation import gen_load_val
+from common.prediction import gen_load_val_predict
 from arc_fault_detection.tf.src.utils import get_config
 
 
@@ -47,7 +51,7 @@ def _process_mode(configs: DictConfig = None) -> None:
     # Track model path 
     mlflow.log_param("model_path", configs.model.model_path)
     model = get_model(configs)
-    dataloaders = get_dataloaders(cfg=configs)
+    dataloaders = None if mode == 'benchmarking' else get_dataloaders(cfg=configs)
     # Check the selected mode and perform the corresponding operation
     if mode == 'training':
         configs.training.trainer_name = 'afd_trainer'
@@ -58,6 +62,8 @@ def _process_mode(configs: DictConfig = None) -> None:
         display_figures(configs)
         print('[INFO] : Training complete.')
     elif mode == 'evaluation':
+        gen_load_val(cfg=configs, model=model)
+        os.chdir(os.path.dirname(os.path.realpath(__file__)))
         evaluator = get_evaluator(cfg=configs,
                                   model=model,
                                   dataloaders=dataloaders)
@@ -73,6 +79,8 @@ def _process_mode(configs: DictConfig = None) -> None:
         quantized_model = quantizer.quantize()
         print('[INFO] : Quantization complete.')
     elif mode == "prediction":
+        gen_load_val_predict(cfg=configs, model=model)
+        os.chdir(os.path.dirname(os.path.realpath(__file__)))
         predictor = get_predictor(cfg=configs,
                                   model=model,
                                   dataloaders=dataloaders)
@@ -128,7 +136,7 @@ def chain_tb(cfg: DictConfig = None, model: tf.keras.Model = None, dataloaders: 
     """
 
     print('[INFO] : Running chain_tb')
-    # Connect to STEdgeAI Developer Cloud
+    # Connect to the ST Edge AI model bench
     credentials = None
     if cfg.tools and cfg.tools.stedgeai and cfg.tools.stedgeai.on_cloud:
         _, _, credentials = cloud_connect(stedgeai_core_version=cfg.tools.stedgeai.version)
@@ -155,7 +163,7 @@ def chain_tbqeb(cfg: DictConfig = None, model: tf.keras.Model = None, dataloader
     """
 
     print('[INFO] : Running chain_tbqeb')
-    # Connect to STEdgeAI Developer Cloud
+    # Connect to the ST Edge AI model bench
     credentials = None
     if cfg.tools and cfg.tools.stedgeai and cfg.tools.stedgeai.on_cloud:
         _, _, credentials = cloud_connect(stedgeai_core_version=cfg.tools.stedgeai.version)
@@ -259,7 +267,7 @@ def chain_qb(cfg: DictConfig = None, float_model = None, dataloaders: dict = Non
     """
 
     print('[INFO] : Running chain_qb')
-    # Connect to STEdgeAI Developer Cloud
+    # Connect to the ST Edge AI model bench
     credentials = None
     if cfg.tools and cfg.tools.stedgeai and cfg.tools.stedgeai.on_cloud:
         _, _, credentials = cloud_connect(stedgeai_core_version=cfg.tools.stedgeai.version)
@@ -286,7 +294,7 @@ def chain_eqeb(cfg: DictConfig = None, float_model = None, dataloaders: dict = N
     """
 
     print('[INFO] : Running chain_eqeb')
-    # Connect to STEdgeAI Developer Cloud
+    # Connect to the ST Edge AI model bench
     credentials = None
     if cfg.tools and cfg.tools.stedgeai and cfg.tools.stedgeai.on_cloud:
         _, _, credentials = cloud_connect(stedgeai_core_version=cfg.tools.stedgeai.version)

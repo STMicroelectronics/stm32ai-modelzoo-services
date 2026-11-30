@@ -7,7 +7,7 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 
-from .evaluate_utils import iou_per_class, prediction_accuracy_on_batch
+from .evaluate_utils import iou_per_class, prediction_accuracy_on_batch, update_confusion, compute_miou
 from .keras_evaluator import KerasModelEvaluator
 from .tflite_evaluator import TFLiteQuantizedModelEvaluator
 from .onnx_evaluator import ONNXModelEvaluator

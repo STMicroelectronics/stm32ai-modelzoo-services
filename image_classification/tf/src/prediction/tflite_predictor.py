@@ -20,7 +20,7 @@ os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 
 # Import utility functions for AI runner and ONNX prediction
 from common.utils import ai_runner_interp, ai_interp_input_quant, ai_interp_outputs_dequant
-from image_classification.tf.src.utils import ai_runner_invoke
+from image_classification.tf.src.utils import ai_runner_invoke, get_predicted_class
 from image_classification.tf.src.preprocessing import preprocess_input
 
 
@@ -123,8 +123,8 @@ class TFLiteQuantizedModelPredictor:
         """
         if scores.shape == ():  # Handle the case where scores is a scalar
             scores = [scores]
-        max_score_index = np.argmax(scores)
-        prediction_score = 100 * scores[max_score_index]
+        max_score_index, max_score = get_predicted_class(scores)
+        prediction_score = 100 * max_score
         predicted_label = self.class_names[max_score_index]
         print("predicted_label", predicted_label)
         print("prediction_score", prediction_score)

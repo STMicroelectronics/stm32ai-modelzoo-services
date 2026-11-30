@@ -1,6 +1,10 @@
 # /*---------------------------------------------------------------------------------------------
-#  * Copyright (c) 2022-2025 STMicroelectronics.
+#  * Copyright (c) 2022-2026 STMicroelectronics.
 #  * All rights reserved.
+#  *
+#  * This software is licensed under terms that can be found in the LICENSE file in
+#  * the root directory of this software component.
+#  * If no LICENSE file comes with this software, it is provided AS-IS.
 #  *--------------------------------------------------------------------------------------------*/
 
 import os
@@ -22,7 +26,7 @@ logging.getLogger('tensorflow').setLevel(logging.ERROR)
 from common.utils import (
     log_to_file, log_last_epoch_history,
     model_summary, vis_training_curves, parse_random_periodic_resizing,
-    check_training_determinism 
+    check_training_determinism, get_full_model_path
 )
 from common.training import set_frozen_layers, get_optimizer, set_dropout_rate
 from object_detection.tf.src.utils import change_yolo_model_number_of_classes, change_yolo_x_model_number_of_classes
@@ -45,7 +49,7 @@ class ODTrainer:
     YoloTrainingModel and YoloXTrainingModel wraps
     base model with preprocessing and data augmentation.
     """
-    def __init__(self, cfg: DictConfig, model: tf.keras.Model, dataloaders: Dict[str, tf.data.Dataset]):
+    def __init__(self, cfg: DictConfig, model: tf.keras.Model, dataloaders: Dict[str, tf.data.Dataset], additional_loss=None):
         """
         Initialize trainer with configuration, base model and dataloaders.
 
@@ -53,6 +57,7 @@ class ODTrainer:
             cfg: Hydra DictConfig containing all sections.
             model: Base segmentation backbone/head tf.keras.Model.
             dataloaders: Dict with keys 'train', 'valid', optional 'test' mapping to tf.data.Dataset.
+            additional_loss: Optional additional loss function to be used during training.
         """
         self.cfg = cfg
         self.base_model = model
@@ -66,6 +71,7 @@ class ODTrainer:
         self.train_model = None
         self.class_names = cfg.dataset.class_names
         self.num_classes = len(self.class_names)
+        self.additional_loss = additional_loss
 
     def prepare(self):
         """
@@ -172,6 +178,8 @@ class ODTrainer:
                                 nms_score_threshold=cpp.confidence_thresh,
                                 nms_iou_threshold=cpp.NMS_thresh,
                                 metrics_iou_threshold=cpp.IoU_eval_thresh)
+            if self.additional_loss is not None:
+                self.train_model.set_additional_loss_fn(self.additional_loss)
         elif model_family(self.cfg.model.model_type) == "st_yoloxn":
             cpp = self.cfg.postprocessing
 
@@ -181,8 +189,8 @@ class ODTrainer:
 
             if self.cfg.training.model is not None:
                 ctm = self.cfg.training.model
-                print("Using depth_mul: ",ctm.depth_mul)
-                print("Using width_mul: ",ctm.width_mul)
+                print("Using depth_mult: ",ctm.depth_mult)
+                print("Using width_mult: ",ctm.width_mult)
 
             data_augmentation_cfg = self.cfg.data_augmentation.config if self.cfg.data_augmentation else None
 
@@ -202,6 +210,9 @@ class ODTrainer:
                                 nms_score_threshold=cpp.confidence_thresh,
                                 nms_iou_threshold=cpp.NMS_thresh,
                                 metrics_iou_threshold=cpp.IoU_eval_thresh)
+
+            if self.additional_loss is not None:
+                self.train_model.set_additional_loss_fn(self.additional_loss)
 
         self.train_model.compile(optimizer=get_optimizer(self.cfg.training.optimizer))
         if self.cfg.training.resume_training:
@@ -297,13 +308,19 @@ class ODTrainer:
         """
         print("[INFO] : Starting training")
         steps_per_epoch = self.cfg.training.dryrun if getattr(self.cfg.training, "dryrun", None) else None
+        initial_epoch = getattr(self.cfg.training, "start_epoch", None) or 0
+        # Also limit validation steps in dry run to avoid full validation set evaluation
+        validation_steps = steps_per_epoch if self.valid_ds is not None else None
+
         start_time = timer()
         self.history = self.train_model.fit(
             self.train_ds,
             validation_data=self.valid_ds,
             epochs=self.cfg.training.epochs,
+            initial_epoch=initial_epoch,
             callbacks=self.callbacks,
-            steps_per_epoch=steps_per_epoch
+            steps_per_epoch=steps_per_epoch,
+            validation_steps=validation_steps,
         )
         end_time = timer()
         # Log the last epoch history
@@ -332,14 +349,17 @@ class ODTrainer:
         self.base_model.save(best_model_path)
         self.base_model.load_weights(last_weights_path)
         self.base_model.save(last_model_path)
-
+        full_model_path = get_full_model_path(cfg=self.cfg,
+                                              output_extension="keras",
+                                              action="training")
+        self.base_model.save(full_model_path)
         print("[INFO] Saved trained models:")
         print("  best model:", best_model_path)
         print("  last model:", last_model_path)
 
         # Load the best model as an object and pass to evaluate
         best_model = tf.keras.models.load_model(best_model_path, compile=False)
-        setattr(best_model, 'model_path', best_model_path)
+        setattr(best_model, 'model_path', full_model_path)
         print('[INFO] : Training complete.')
         
         return best_model
@@ -356,3 +376,8 @@ class ODTrainer:
         self.enable_determinism()
         self.fit()
         return self.save()
+    
+    def accumulate_gradients(self, num_stop=10000):
+        self.prepare()
+        self.enable_determinism()
+        return self.train_model.calculate_gradients(self.train_ds, num_stop=num_stop)

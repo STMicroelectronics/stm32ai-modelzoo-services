@@ -21,7 +21,6 @@ FINAL_SMALL_VALIDATED_MODELS = {'pytorchcv': {'darknettiny_pt': 'darknet_tiny',
                                             'mobilenetb_a075_pt': 'mobilenetb_w3d4',
                                             'mobilenetb_a050_pt': 'mobilenetb_wd2',
                                             'mobilenetb_a025_pt': 'mobilenetb_wd4',
-                                            #'mobilenetv2_a100_pt': 'mobilenetv2_w1', # duplicate
                                             'mobilenetv2_a075_pt': 'mobilenetv2_w3d4',
                                             'mobilenetv2_a025_pt': 'mobilenetv2_wd4',
                                             'mobilenetv2b_a100_pt': 'mobilenetv2b_w1',

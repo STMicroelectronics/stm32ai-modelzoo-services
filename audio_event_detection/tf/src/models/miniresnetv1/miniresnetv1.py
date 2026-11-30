@@ -130,8 +130,7 @@ def _get_scratch_model(input_shape: tuple = None,
     Creates a MiniResNet model from scratch, i.e. with randomly initialized weights.
     Inputs
     ------
-    input_shape : tuple, input shape of the model. Should be in format (n_mels, patch_length)
-        and not (n_mels, patch_length, 1)
+    input_shape : tuple, input shape of the model. Should be in format (n_mels, patch_length, 1)
     n_stacks : int, number of residual block stacks to include in the model.
     num_classes : int, number of neurons of the classification head
     pooling : str, one of "avg", "max" or None. The type of pooling applied 
@@ -151,7 +150,7 @@ def _get_scratch_model(input_shape: tuple = None,
     miniresnet : tf.keras.Model, MiniResNet model with the appropriate classification head.
     '''
     
-    input_shape=(input_shape[0], input_shape[1], 1)
+    input_shape=(input_shape[0], input_shape[1], input_shape[2])
     if use_garbage_class:
         num_classes += 1
 
@@ -259,8 +258,8 @@ def get_miniresnetv1(input_shape: tuple = None,
     Instantiate a MiniResNet model, and perform basic sanity check on input parameters.
     Inputs
     ------
-    input_shape : tuple, input shape of the model. Should be in format (n_mels, patch_length)
-        and not (n_mels, patch_length, 1). Only used if pretrained is False.
+    input_shape : tuple, input shape of the model. Should be in format (n_mels, patch_length, 1).
+            Only used if pretrained is False.
     n_stacks : int, number of residual block stacks to include in the model.
             Must be either 1, 2 or 3.
     num_classes : int, number of neurons of the classification head. 

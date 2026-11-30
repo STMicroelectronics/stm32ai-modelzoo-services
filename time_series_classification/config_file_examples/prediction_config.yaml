@@ -1,0 +1,37 @@
+general:
+  project_name: time_series_classification
+  logs_dir: logs
+  saved_models_dir: saved_models
+  display_figures: True
+  global_seed: 123
+  gpu_memory_limit: 4
+  deterministic_ops: True
+
+model:
+  model_name: rescnn
+  input_shape: [1, 1, 720]
+  pretrained_dataset_name: custom_home_devices
+  model_precision: w8a16_ptq_qmn
+
+operation_mode: prediction
+
+# The prediction split is `prediction_path` when set (.npz / .csv, labels optional); otherwise the test split
+# of the dataset is used.
+dataset:
+  dataset_name: custom_home_devices
+  training_path: ./datasets/custom_home_devices/train.npz
+  prediction_path: ./datasets/custom_home_devices/test.npz
+  class_names: [Kettle,Toaster,Washing Machine,Tumbler,Dishwasher,Fridge/Freezer]
+
+preprocessing:
+  apply_fft: false
+  standardization: true
+  # window_length: null          # must match the training config if windowing was used
+  # overlap: 0.0                  # must match the training config
+
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -268,7 +268,9 @@ def nms_box_keypoints_filtering(
                 score_threshold: float = None,
                 iou_threshold: float = None,
                 clip_boxes: bool = True) -> tuple:
-    
+    boxes = tf.cast(boxes, tf.float32)
+    scores = tf.cast(scores, tf.float32)
+    keypoints = tf.cast(keypoints, tf.float32)
     batch_size = tf.shape(boxes)[0]
     num_boxes = tf.shape(boxes)[1]
     num_classes = tf.shape(scores)[-1]

@@ -1,176 +1,81 @@
 #  *---------------------------------------------------------------------------------------------*/
-#  * Copyright (c) 2025 STMicroelectronics.
+#  * Copyright (c) 2026 STMicroelectronics.
 #  * All rights reserved.
 #  *
 #  * This software is licensed under terms that can be found in the LICENSE file in
 #  * the root directory of this software component.
 #  * If no LICENSE file comes with this software, it is provided AS-IS.
 #  *--------------------------------------------------------------------------------------------*/
-
-import pathlib
-import tensorflow as tf
-import os
-from hydra.core.hydra_config import HydraConfig
-from omegaconf import DictConfig
+import numpy as np
 import onnxruntime
+import tensorflow as tf
 
-# Import utility functions and modules
-from common.utils import tf_dataset_to_np_array
-from common.quantization import quantize_onnx
-from common.evaluation import model_is_quantized
-from common.optimization import model_formatting_ptq_per_tensor
-from common.onnx_utils import onnx_model_converter
-from common.quantization import define_extra_options
+from common.quantization.onnx_quantizer_base import BaseOnnxPTQQuantizer
+from common.quantization.datareaders import DataReader
+from audio_event_detection.tf.src.evaluation.onnx_evaluator import AEDONNXEvaluator
+from audio_event_detection.tf.src.evaluation.keras_evaluator import AEDKerasEvaluator
 
 
-# Define a class for ONNX Post-Training Quantization (PTQ)
-class OnnxPTQQuantizer:
+class AEDDataReader(DataReader):
     """
-    PTQ quantizer for ONNX models. Outputs QDQ-format quantized models
-
-    Args:
-        cfg (DictConfig): Configuration object for quantization.
-        model (object): The model to quantize (TensorFlow or ONNX).
-        dataloaders (dict): Dictionary containing datasets for quantization and testing.
-        current_extra_options: ONNX quantizer extra options settings
+    Calibration data reader that transposes 4D samples between NCHW and NHWC when their layout does not
+    match the model input. Some common code (e.g. tensors inspection) always provides NCHW samples.
     """
-    def __init__(self, cfg: DictConfig = None, model: object = None, 
-                 dataloaders: dict = None, current_extra_options: dict = None, q_mode: str = None):
-        """
-        Initialize ONNX PTQ quantizer.
+    def __init__(self, quantization_samples, model_path: str):
+        if quantization_samples is not None and np.ndim(quantization_samples) == 4:
+            model_shape = list(onnxruntime.InferenceSession(model_path, None).get_inputs()[0].shape)[1:]
+            samples_shape = list(quantization_samples.shape[1:])
+            if len(model_shape) == 3 and model_shape != samples_shape:
+                for perm in ((0, 2, 3, 1), (0, 3, 1, 2)):
+                    if [quantization_samples.shape[p] for p in perm[1:]] == model_shape:
+                        quantization_samples = np.transpose(quantization_samples, perm)
+                        break
+        super().__init__(quantization_samples=quantization_samples, model_path=model_path)
 
-        Parameters
-        ----------
-        cfg : DictConfig
-            Quantization configuration.
-        model : object
-            Model to quantize (TensorFlow or ONNX). 
-            TF models are converted to ONNX via TF2ONNX before quantization.
-        dataloaders : dict
-            Dataloaders containing `quantization_ds` for representative data.
-        current_extra_options : dict, optional
-            Extra options for ONNX quantizer.
-        q_mode : str, optional
-            Quantization mode; defaults to `'default'`.
-        """
-        self.cfg = cfg
-        self.model = model
-        self.dataloaders = dataloaders
-        self.quantization_ds = dataloaders['quantization_ds']
-        self.output_dir = HydraConfig.get().runtime.output_dir
-        self.export_dir = cfg.quantization.export_dir
-        self.quantized_model = None
-        # For now only support default W8A8 QDQ quantization, change this 
-        # if/when adding support for 4-bit quantization in the future
-        self.q_mode = 'default'
-        self.extra_options = current_extra_options
-        self.target_opset = cfg.quantization.target_opset # Defaults to 17 in parse_config if not provided by user
 
-        # Define extra options for ONNX quantization
-        if self.extra_options is None:
-            self.extra_options = define_extra_options(cfg=self.cfg)
-
-        # Determine the quantization method based on the model type
-        if isinstance(self.model, tf.keras.Model):
-            self.q_method = self._quantize_keras_model
-        elif isinstance(self.model, onnxruntime.InferenceSession):
-            self.q_method = self._quantize_onnx_model
-        else:
-            raise ValueError(f"Unsupported model format: {type(self.model)}.")
-
+class OnnxPTQQuantizer(BaseOnnxPTQQuantizer):
+    """ONNX Post-Training Quantization (PTQ) for audio event detection."""
+    onnx_evaluator_cls = AEDONNXEvaluator
+    keras_evaluator_cls = AEDKerasEvaluator
+    data_reader_cls = AEDDataReader
+    metric_name = 'clip_acc' # 'patch_acc'
+    # Keras models are converted channels-last with a batch size of 1 (see _quantize_keras_model)
+    input_channels_last = True
 
     def _quantize_keras_model(self):
         """
-        Converts a TF model to ONNX using tf2onnx and then quantizes it using ONNXruntime
+            Converts the Keras model channels-last with a static batch size of 1. 
+            This is a workaround to avoid the introduction of Reshapes by Tf2onnx which would
+            not be quantized and make stedgeai expect float input when the aed applis provide int8 input
         """
-        # Optimize the model for per-tensor quantization if specified
-        if self.cfg.quantization.granularity == 'per_tensor' and self.cfg.quantization.optimize:
-            print("[INFO] : Optimizing the model for improved per_tensor quantization...")
-            self.model = model_formatting_ptq_per_tensor(model_origin=self.model)
-            models_dir = pathlib.Path(os.path.join(self.output_dir, f"{self.export_dir}/"))
-            models_dir.mkdir(exist_ok=True, parents=True)
-            model_path = models_dir / "optimized_model.keras"
-            self.model.save(model_path)
+        keras_model = self.model
+        batch1_input = tf.keras.Input(batch_shape=(1,) + tuple(keras_model.inputs[0].shape[1:]))
+        batch1_model = tf.keras.models.clone_model(
+            keras_model, input_tensors=tf.nest.pack_sequence_as(keras_model.input, [batch1_input]))
+        batch1_model.set_weights(keras_model.get_weights())
+        # tf2onnx reloads the model from its path and only takes the input signature from batch1_model
+        setattr(batch1_model, 'model_path', keras_model.model_path)
+        self.model = batch1_model
+        try:
+            super()._quantize_keras_model()
+        finally:
+            self.model = keras_model
 
-        print("[INFO] : Starting ONNX PTQ quantization for Keras model.")
-        # Convert the dataset to NumPy array
-        if self.quantization_ds:
-            data, _ = tf_dataset_to_np_array(self.quantization_ds, nchw=False)
-        else:
-            print(f'[INFO] : Quantizing by using fake dataset...')
-            data = None
-
-        # Convert the Keras model to ONNX format
-        converted_model_path = os.path.join(self.output_dir, 'converted_model', 'converted_model.onnx')
-        input_shape = self.model.inputs[0].shape
-        print(f"[INFO] : Converting Keras model to ONNX at {converted_model_path} with input shape {input_shape}")
-        onnx_model_converter(input_model_path=self.model.model_path,
-                             target_opset=self.target_opset,
-                             output_dir=converted_model_path,
-                             static_input_shape=input_shape,
-                             input_channels_last=True)
-
-        # Perform ONNX quantization
-        print(f"[INFO] : Running ONNX quantization on {converted_model_path}")
-        self.quantized_model = quantize_onnx(
-            quantization_samples=data,
-            model_path=converted_model_path,
-            configs=self.cfg,
-            extra_options=self.extra_options
-        )
-
-    def _quantize_onnx_model(self):
+    quark_default_options = {
+        "EnableQuarkPatches": True,
+        # ####### BEGIN ACCUMULATOR RANGE #######
+        "AccumulatorRange": True,
+        # ####### END ACCUMULATOR RANGE #######
+    }
+    adaquant_default_options = {
+        "num_iterations": 500,
+        "batch_size": 32,
+        "update_bias": True,
+    }
+    
+    def _postproc_evaluation_metric(self, metric_value):
         """
-        Quantizes an ONNX model using ONNX quantization tools.
+            For AED (Audio Event Detection) reports only clip_level_accuracy. 
         """
-        if self.cfg.quantization.quantizer.lower() == "onnx_quantizer" and self.cfg.quantization.quantization_type == "PTQ":
-            print("[INFO] : Starting ONNX PTQ quantization for ONNX model.")
-            if self.quantization_ds:
-                data, _ = tf_dataset_to_np_array(self.quantization_ds, nchw=False)
-            else:
-                print(f'[INFO] : Quantizing by using fake dataset...')
-                data = None
-
-            # Ensure the ONNX model has a model_path attribute
-            if getattr(self.model, 'model_path', None) is None:
-                raise ValueError('ONNX InferenceSession must have a model_path attribute for quantization.')
-            
-            # Check if the model is already quantized
-            if model_is_quantized(self.model.model_path):
-                print('[INFO]: The input ONNX model is already quantized! Returning the same model!')
-                self.quantized_model = self.model
-            else:
-                print(f"[INFO] : Running ONNX quantization on {self.model.model_path}")
-                self.quantized_model = quantize_onnx(
-                    quantization_samples=data,
-                    model_path=self.model.model_path,
-                    configs=self.cfg,
-                    extra_options=self.extra_options
-                )
-        else:
-            raise TypeError("Quantizer or quantization type not supported. "
-                            "Check the `quantization` section of your user_config.yaml file!")
-
-    def _run_quantization(self):
-        """
-        Wrapper to handle different quantization methods. 
-        """
-
-        # Code for support of 4-bit quantization or other quantization method to be added here
-
-        self.q_method()
-
-
-    def quantize(self):
-        """
-        Executes the full quantization process.
-
-        Returns:
-            onnxruntime.InferenceSession : Quantized ONNX model
-        """
-        print("[INFO] : Quantizing the model ... This might take few minutes ...")
-        self._run_quantization()        # Run the quantization process
-        print('[INFO] : Quantization complete.')
-        return self.quantized_model     # Return the quantized model
-
-
+        metric = metric_value[1] # 0 -> patch_level_accuracy, 1 -> clip_level_accuracy if available
+        return metric

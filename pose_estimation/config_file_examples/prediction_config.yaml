@@ -1,11 +1,15 @@
-model:
-   model_path: ../../stm32ai-modelzoo/pose_estimation/handlandmarks/Public_pretrainedmodel_custom_dataset/custom_dataset_hands_21kpts/handlandmarks_full_224_int8.tflite
-   model_type: hand_spe
 
 operation_mode: prediction
 
+model:
+   model_type: hand_spe
+   model_name: handlandmarks_full
+   input_shape: (224, 224, 3)
+   model_precision: w8a8_ptq
+
 dataset:
-   dataset_name: coco
+   dataset_name: custom_dataset
+   dataset_subsetname: hands_21kpts
    class_names: [hand]
    keypoints: 21
    prediction_path: ./datasets/coco_test_single_pose
@@ -23,8 +27,8 @@ postprocessing:
    kpts_conf_thresh: 0.15
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -1,8 +1,8 @@
-operation_mode: training
-
 general:
   saved_models_dir: ssdlite_mobilenetv2_pt          
   global_seed: 42
+
+operation_mode: training
 
 model:
   framework: 'torch' 
@@ -12,7 +12,7 @@ model:
   model_name: "ssdlite_mobilenetv2_pt"
   width_mult: 1.0
   pretrained: True
-  pretrained_dataset : coco
+  pretrained_dataset_name : coco
   input_shape: [3, 300, 300]
   num_classes: 80
 
@@ -30,7 +30,7 @@ dataset:
 training:
   trainer_name : ssd
   batch_size: 32
-  epochs: 300
+  epochs: 2
   validation_epochs: 2
   print_interval : 100
   base_net_lr: null             
@@ -66,8 +66,8 @@ postprocessing: #
   max_detection_boxes: 100
 
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

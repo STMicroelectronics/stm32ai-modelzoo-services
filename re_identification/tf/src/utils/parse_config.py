@@ -7,6 +7,7 @@
 #  * If no LICENSE file comes with this software, it is provided AS-IS.
 #  *--------------------------------------------------------------------------------------------*/
 
+from math import isnan
 import os
 from pathlib import Path
 import re
@@ -15,7 +16,7 @@ from common.utils import aspect_ratio_dict, check_attributes, postprocess_config
                       parse_tools_section, parse_benchmarking_section, parse_mlflow_section, parse_quantization_section, \
                       parse_general_section, parse_top_level, parse_training_section, parse_prediction_section, \
                       parse_deployment_section, check_hardware_type, parse_evaluation_section, get_class_names_from_file, \
-                      parse_model_section
+                      parse_model_section, set_full_dataset_name
 from omegaconf import OmegaConf, DictConfig
 from munch import DefaultMunch
 import tensorflow as tf
@@ -63,7 +64,7 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictCo
                     None
             """
 
-    legal = ["dataset_name", "class_names", "class_names_test", "training_path", "validation_path", "validation_split", 
+    legal = ["dataset_name", "dataset_subsetname", "class_names", "class_names_test", "training_path", "validation_path", "validation_split", 
              "test_query_path", "test_gallery_path", "quantization_path", "quantization_split", "prediction_query_path", "prediction_gallery_path","check_image_files", 
              "seed"]
 
@@ -295,8 +296,17 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
 
     cfg.use_case = "re_identification"
     if cfg.model:
-        legal = ["framework", "model_path", "model_name", "pretrained", "input_shape", "alpha"]
+        legal = ["framework", "model_path", "model_name", "pretrained", "input_shape", "alpha", "pretrained_dataset_name", "model_precision"]
         parse_model_section(cfg.model, mode=cfg.operation_mode, mode_groups=mode_groups, legal=legal, required=[])
+        mode = cfg.operation_mode
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "w8a8_ptq"
+        set_full_dataset_name(cfg)
 
     # General section parsing
     if not cfg.general:

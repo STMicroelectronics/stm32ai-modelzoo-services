@@ -12,7 +12,7 @@ import numpy as np
 from torch.utils.data import Dataset
 import cv2
 import logging
-from pycocotools.coco import COCO
+from faster_coco_eval import COCO
 
 
 class CocoDataset(Dataset):

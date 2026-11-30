@@ -1,0 +1,53 @@
+general:
+  project_name: gaze_estimation
+  display_figures: false
+
+operation_mode: quantization
+
+model:
+  framework: torch
+  model_name: st_resnetmicro_actrelu_pt
+  input_shape: [3, 224, 224]
+  model_precision: float32
+
+dataset:
+  dataset_name: ethxgaze
+  # Dataset root containing train/*.h5 (not the train folder itself).
+  quantization_path: /local/data/mz_datasets/gaze_estimation/xgaze_224
+  train_split: train
+  quantization_split: 0.001
+  quantization_max_samples: 2048
+  seed: 42
+  workers: 4
+  pin_mem: false
+
+preprocessing:
+  rescaling: {scale: 1/255, offset: 0}
+  resizing: {interpolation: bilinear, aspect_ratio: fit}
+  color_mode: rgb
+  normalization:
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+quantization:
+  quantizer: onnx_quantizer
+  quantization_type: PTQ
+  operating_mode: default
+  target_opset: 21
+  granularity: per_channel
+  export_dir: quantized_models
+  onnx_quant_parameters:
+    weightType: Int8
+    activType: Int8
+    calibrate_method: MinMax
+  onnx_extra_options:
+    WeightSymmetric: true
+    ActivationSymmetric: false
+    QuantizeBias: true
+
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

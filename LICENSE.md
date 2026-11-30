@@ -21,27 +21,7 @@ Software BOM for STM32 use cases:
 * [neural_style_transfer](./neural_style_transfer/LICENSE.md)
 * [re_identification](./re_identification/LICENSE.md)
 * [face_detection](./face_detection/LICENSE.md)
+* [gaze_estimation](./gaze_estimation/LICENSE.md)
 * [arc_fault_detection](./arc_fault_detection/LICENSE.md)
-
-Software BOM for STM32 application codes:
-* [audio](./application_code/audio/STM32N6/LICENSE.md)
-* [face_detection](./application_code/face_detection/STM32N6/LICENSE.md)
-* [hand_posture](./application_code/hand_posture/STM32F4/LICENSE.md)
-* [image_classification](./application_code/image_classification/STM32H7/LICENSE.md)
-* [image_classification](./application_code/image_classification/STM32N6/LICENSE.md)
-* [instance_segmentation](./application_code/instance_segmentation/STM32N6/LICENSE.md)
-* [object_detection](./application_code/object_detection/STM32H7/LICENSE.md)
-* [object_detection](./application_code/object_detection/STM32N6/LICENSE.md)
-* [pose_estimation](./application_code/pose_estimation/STM32N6/LICENSE.md)
-* [re_identification](./application_code/re_identification/STM32N6/LICENSE.md)
-* [semantic_segmentation](./application_code/semantic_segmentation/STM32N6/LICENSE.md)
-* [sensing](./application_code/sensing/STM32U5/LICENSE.md)
-
-X-LINUX-AI application codes license schemes:
-| Component                            | License                                                                      | Copyright |
-|:---------                            |:-------                                                                      |:----------|
-| image_classification                 | [SLA0044](./application_code/image_classification/STM32MP-LINUX/LICENSE.md)  | STMicroelectronics |
-| object_detection                     | [SLA0044](./application_code/object_detection/STM32MP-LINUX/LICENSE.md)      | STMicroelectronics |
-| pose_estimation                      | [SLA0044](./application_code/pose_estimation/STM32MP-LINUX/LICENSE.md)       | STMicroelectronics |
-| semantic_segmentation                | [SLA0044](./application_code/semantic_segmentation/STM32MP-LINUX/LICENSE.md) | STMicroelectronics |
-
+* [time_series_classification](./time_series_classification/LICENSE.md)
+* [time_series_regression](./time_series_regression/LICENSE.md)

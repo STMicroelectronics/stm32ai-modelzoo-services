@@ -112,11 +112,42 @@ def change_yolo_x_model_number_of_classes(model,num_classes,num_anchors):
 
     return tf.keras.Model(inputs=model.input, outputs=output_tensors_list, name=model.name)
 
+class DynamicSizeUpSampling2D(layers.UpSampling2D):
+    """
+    UpSampling2D that also works when the height/width of its input are only known at
+    run time (random_periodic_resizing). The bilinear path of keras.layers.UpSampling2D
+    (Keras 3.14) rejects such symbolic sizes; tf.image.resize gives the same result.
+    It only exists in the training copy of a model, saved models keep the stock layer.
+    """
+
+    def call(self, inputs):
+        if self.interpolation == "nearest" or self.data_format != "channels_last":
+            return super().call(inputs)
+        shape = tf.shape(inputs)
+        height = shape[1] if inputs.shape[1] is None else inputs.shape[1]
+        width = shape[2] if inputs.shape[2] is None else inputs.shape[2]
+        outputs = tf.image.resize(inputs, [height * self.size[0], width * self.size[1]], method=self.interpolation)
+        return tf.cast(outputs, inputs.dtype)
+
+def _set_upsampling_layers(conf, dynamic):
+    """Switches the UpSampling2D layers of a model config to DynamicSizeUpSampling2D, or back."""
+    for layer_conf in conf['layers']:
+        if dynamic and layer_conf['class_name'] == "UpSampling2D":
+            layer_conf.update(module=DynamicSizeUpSampling2D.__module__,
+                              class_name="DynamicSizeUpSampling2D",
+                              registered_name="DynamicSizeUpSampling2D")
+        elif not dynamic and layer_conf['class_name'] == "DynamicSizeUpSampling2D":
+            layer_conf.update(module="keras.layers", class_name="UpSampling2D", registered_name=None)
+
 def change_model_input_shape(model,new_inp_shape):
     
     conf = model.get_config()
     conf['layers'][0]['config']['batch_shape'] = new_inp_shape
-    new_model = model.__class__.from_config(conf, custom_objects={})
+
+    # An unknown height/width needs the dynamic-size upsampling. With a fixed size the stock
+    # layer is used, so that saved models only contain Keras layers.
+    _set_upsampling_layers(conf, dynamic=None in new_inp_shape[1:3])
+    new_model = model.__class__.from_config(conf, custom_objects={"DynamicSizeUpSampling2D": DynamicSizeUpSampling2D})
 
     # iterate over all the layers that we want to get weights from
     weights = [layer.get_weights() for layer in model.layers[1:]]

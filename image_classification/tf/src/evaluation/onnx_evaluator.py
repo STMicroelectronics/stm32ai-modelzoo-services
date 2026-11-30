@@ -16,12 +16,13 @@ import numpy as np
 
 # Suppress warnings and TensorFlow logs
 warnings.filterwarnings("ignore")
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import tqdm
 from sklearn.metrics import accuracy_score, confusion_matrix
 
 # Import utility functions
-from image_classification.tf.src.utils import ai_runner_invoke
+from image_classification.tf.src.utils import ai_runner_invoke, scores_to_labels
 from common.evaluation import model_is_quantized, predict_onnx_batch
 from common.utils import (
     tf_dataset_to_np_array, display_figures, ai_runner_interp, ai_interp_input_quant,
@@ -129,7 +130,7 @@ class ONNXModelEvaluator:
             prd_labels, input_labels = predict_onnx_batch(sess=self.input_model, 
                                                           data=self.eval_ds,
                                                           nchw=self.nchw)
-            prd_labels = prd_labels.argmax(axis=1)
+            prd_labels = scores_to_labels(prd_labels)
         elif target in ['stedgeai_host', 'stedgeai_n6', 'stedgeai_h7p'] and model_type == 'quantized':
             # Use AI runner for predictions
             prd_labels = []
@@ -145,7 +146,7 @@ class ONNXModelEvaluator:
                 data = ai_interp_input_quant(ai_runner_interpreter, input_samples[i][None], '.onnx')
                 prd_label = ai_runner_invoke(data, ai_runner_interpreter)
                 prd_label = ai_interp_outputs_dequant(ai_runner_interpreter, [prd_label])[0]
-                prd_label = prd_label.argmax(axis=1)
+                prd_label = scores_to_labels(prd_label)
                 prd_labels.append(prd_label)
             prd_labels = np.array(prd_labels, dtype=np.float32)
         else:

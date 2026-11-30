@@ -1,0 +1,33 @@
+operation_mode: prediction
+
+model:
+  model_type: yolo26n
+  model_name: yolo26n
+  pretrained_dataset_name: coco_person
+  input_shape: [3, 256, 256]
+  model_precision: float32
+
+dataset:
+  class_names: [person]
+  prediction_path: ./datasets/coco_2017_person/predict
+
+preprocessing:
+  rescaling: { scale: 1/255, offset: 0 }
+  resizing:
+    aspect_ratio: fit
+    interpolation: nearest
+  color_mode: rgb
+
+postprocessing:
+  confidence_thresh: 0.5
+  NMS_thresh: 0.5
+  IoU_eval_thresh: 0.5
+  plot_metrics: True   # Plot precision versus recall curves. Default is False.
+  max_detection_boxes: 10
+
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

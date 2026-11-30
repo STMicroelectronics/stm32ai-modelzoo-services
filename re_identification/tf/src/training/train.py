@@ -18,6 +18,7 @@ from munch import DefaultMunch
 from omegaconf import DictConfig
 import numpy as np
 import tensorflow as tf
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 
 # Suppress Tensorflow warnings
@@ -26,16 +27,12 @@ logging.getLogger('mlflow.tensorflow').setLevel(logging.ERROR)
 logging.getLogger('tensorflow').setLevel(logging.ERROR)
 
 from common.utils import log_to_file, log_last_epoch_history, LRTensorBoard, check_training_determinism, \
-                         model_summary, collect_callback_args, vis_training_curves
+                         model_summary, collect_callback_args, vis_training_curves, get_full_model_path
 from common.training import set_frozen_layers, set_dropout_rate, get_optimizer, lr_schedulers, set_all_layers_trainable_parameter
 from re_identification.tf.src.preprocessing import apply_rescaling
 from re_identification.tf.src.utils import get_loss, get_triplet_loss, change_model_number_of_classes
 from re_identification.tf.src.data_augmentation import DataAugmentationLayer
 from re_identification.tf.src.evaluation import evaluate_h5_model, evaluate_h5_model_reid
-
-
-
-
 
 
 def _add_preprocessing_layers(
@@ -242,7 +239,7 @@ def train(cfg: DictConfig = None, model: tf.keras.Model = None, train_ds: tf.dat
     elif cfg.model.model_path and not cfg.training.resume_training:
         print(f"[INFO] : Using model file {cfg.model.model_path}")
         log_to_file(cfg.output_dir, (f"Model file : {cfg.model.model_path}"))
-        x = model.output
+        x = model.outputs[0]
         # add dropout layer if dropout is specified
         if cfg.training.dropout is not None:
             # add dropout layer to the output of model
@@ -374,7 +371,11 @@ def train(cfg: DictConfig = None, model: tf.keras.Model = None, train_ds: tf.dat
         best_model = tf.keras.Model(inputs=best_model_classification.input, outputs=best_model_classification.layers[-2].output)
     best_model_path = os.path.join(output_dir,
                                    "{}/{}".format(saved_models_dir, "best_model.keras"))
+    full_model_path = get_full_model_path(cfg=cfg,
+                                            output_extension="keras",
+                                            action="training")
     best_model.save(best_model_path)
+    best_model.save(full_model_path)
 
     # Save a copy of the best model if requested
     if cfg.training.trained_model_path_classification:

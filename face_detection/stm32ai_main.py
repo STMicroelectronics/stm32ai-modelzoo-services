@@ -18,6 +18,7 @@ import argparse
 from omegaconf import DictConfig
 from hydra.core.hydra_config import HydraConfig
 import tensorflow as tf
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 
 from clearml import Task

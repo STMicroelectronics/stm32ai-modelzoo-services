@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2021 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -21,6 +21,10 @@ Expected syntax for driver description/options for the connection
 
 import os
 
+
+# Many drivers are optional and can be expensive to import; keep imports local.
+# pylint: disable=import-outside-toplevel
+# pylint: disable=cyclic-import
 
 _DEFAULT_DOMAIN = 'serial'
 _FILE_DOMAIN = 'file'
@@ -146,16 +150,19 @@ def _ispu_target_create(parent, desc):
     from .ispu_target_drv import IspuTargetDriver
     return IspuTargetDriver(parent), desc
 
+
 def _mpu_target_resolver(domain, desc):
     """mpu target resolver function"""  # noqa: DAR101,DAR201,DAR401
     if domain == _MPU_TARGET_DOMAIN and desc is not None:
         return True
     return False
 
+
 def _mpu_target_create(parent, desc):
     """mpu target create function"""  # noqa: DAR101,DAR201,DAR401
     from .mpu_target_drv import MpuTargetDriver
     return MpuTargetDriver(parent), desc
+
 
 def _fvp_resolver(domain, _):
     """SVP resolver function"""  # noqa: DAR101,DAR201,DAR401
@@ -209,6 +216,7 @@ def _fix_windows_paths(desc):
 
 def ai_runner_resolver(parent, desc):
     """Return drv instance"""  # noqa: DAR101,DAR201,DAR401
+
     if desc is not None and isinstance(desc, str):
         desc = desc.strip()
         split_ = _fix_windows_paths(desc)
@@ -241,10 +249,10 @@ def ai_runner_resolver(parent, desc):
             desc = desc[1:]
 
         for drv_ in _DRIVERS:
-            if _DRIVERS[drv_][0](domain, desc):
+            if _DRIVERS[drv_][0](domain, desc):  # type: ignore[operator]
                 return _DRIVERS[drv_][1](parent, desc)
-        err_msg_ = f'invalid/unsupported "{domain}:{desc}" descriptor'
-        return None, err_msg_
+
+        raise NotImplementedError(f'Unsupported/invalid "{domain}:{desc}" descriptor')
 
     else:
         return _DRIVERS[_DEFAULT_DOMAIN][1](parent, desc)

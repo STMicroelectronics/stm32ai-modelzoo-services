@@ -1,13 +1,16 @@
 general:
 
-model:
-   model_path: ../../stm32ai-modelzoo/re_identification/osnet/ST_pretrainedmodel_public_dataset/DeepSportradar/osnet_a100_256_128_tfs/osnet_a100_256_128_tfs_int8.tflite
-   
 operation_mode: evaluation
 
+model:
+  model_name: osnet_a100 
+  input_shape: (256, 128, 3)
+  model_precision: w8a8_ptq
+
 dataset:
-  test_query_path:        ./datasets/DeepSportradar-ReID/reid_test/query
-  test_gallery_path:      ./datasets/DeepSportradar-ReID/reid_test/gallery
+  dataset_name: deepsportradar
+  test_query_path:        ./datasets/deepsportradar/reid_test/query
+  test_gallery_path:      ./datasets/deepsportradar/reid_test/gallery
 
 evaluation:
    reid_distance_metric: cosine # Options: cosine, euclidean
@@ -22,8 +25,8 @@ preprocessing:
    color_mode: rgb
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

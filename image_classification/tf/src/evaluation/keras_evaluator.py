@@ -17,6 +17,7 @@ from omegaconf import DictConfig
 warnings.filterwarnings("ignore")
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 import tensorflow as tf
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 
 # Import utility functions
@@ -66,7 +67,7 @@ class KerasModelEvaluator:
         """
         Compiles the model with the appropriate loss function and metrics.
         """
-        loss = get_loss(num_classes=len(self.class_names))
+        loss = get_loss(num_classes=len(self.class_names), model=self.model)
         self.model.compile(loss=loss, metrics=['accuracy'])
 
     def _run_evaluate(self):

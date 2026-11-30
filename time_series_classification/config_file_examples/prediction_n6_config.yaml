@@ -1,0 +1,48 @@
+general:
+  project_name: time_series_classification
+  logs_dir: logs
+  saved_models_dir: saved_models
+  display_figures: True
+  global_seed: 123
+  gpu_memory_limit: 4
+  deterministic_ops: True
+
+operation_mode: prediction
+
+model:
+  model_name: inceptiontime16
+  input_shape: [1, 1, 720]
+  pretrained_dataset_name: custom_home_devices
+  model_precision: w8a16_ptq_qmn
+
+dataset:
+  dataset_name: custom_home_devices
+  training_path: ./datasets/custom_home_devices/train.npz
+  prediction_path: ./datasets/custom_home_devices/test.npz
+  class_names: [Kettle,Toaster,Washing Machine,Tumbler,Dishwasher,Fridge/Freezer]
+
+preprocessing:
+  apply_fft: false
+  standardization: true
+  # window_length: null          # must match the training config if windowing was used
+  # overlap: 0.0                  # must match the training config
+
+prediction:
+  profile: default     # minimal / default / allmems--O3 / allmems--auto / internal-memories-only--default
+  input_type: float32      # int8 / uint8 / float32 (int16 falls back to no dtype flag, uses model's native type)
+  output_type: float32  # int8 / uint8 / float32 (int16 falls back to no dtype flag, uses model's native type)
+  input_chpos: chfirst  # chlast / chfirst
+  output_chpos: chfirst # chlast / chfirst
+  target: stedgeai_n6   # host, stedgeai_host, stedgeai_n6
+  batch_size: 10        # number of self-generated random samples used by `stedgeai validate`
+
+tools:
+  stedgeai:
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

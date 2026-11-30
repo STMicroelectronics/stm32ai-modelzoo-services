@@ -11,6 +11,8 @@ from pathlib import Path
 from speech_enhancement.pt.src.evaluators import MagSpecONNXEvaluator, MagSpecTorchEvaluator
 from common.utils import log_to_file
 from common.evaluation import model_is_quantized
+import os
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 
 
@@ -126,11 +128,11 @@ class SEONNXEvaluatorWrapper(BaseEvaluatorWrapper):
         # Some logging
         self.model_type = "Quantized" if model_is_quantized(model._model_path) else "Float"
         super().__init__(cfg, model, dataloaders)
-
+        fixed_sequence_length = int(self.cfg.evaluation.fixed_sequence_length) if self.cfg.evaluation.fixed_sequence_length else None
         self.evaluator = MagSpecONNXEvaluator(session=self.model,
                                 eval_data=self.eval_dl,
                                 logs_path=self.logs_path,
-                                fixed_sequence_length=self.cfg.evaluation.fixed_sequence_lenth,
+                                fixed_sequence_length=fixed_sequence_length,
                                 metric_names=self.metric_names,
                                 **self.preproc_args)
 

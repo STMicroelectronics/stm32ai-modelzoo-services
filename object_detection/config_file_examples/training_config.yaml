@@ -15,16 +15,17 @@ model:
   input_shape: (256,256,3)
 
 dataset:
-  format: tfs
+  format: darknet_yolo
   class_names: [person]
   dataset_name: coco
+  dataset_subsetname: person
   exclude_unlabeled: true
   download_data: false
-  max_detections: 20
-  train_images_path: /local/data/mini_od_person/tfs/train/images
-  train_annotations_path: /local/data/mini_od_person/tfs/train/annotations
-  val_images_path: /local/data/mini_od_person/tfs/test/images
-  val_annotations_path: /local/data/mini_od_person/tfs/test/annotations
+  max_gt: 20
+  train_images_path: /local/data/mini_od_person/train/images
+  train_annotations_path: /local/data/mini_od_person/train/annotations
+  val_images_path: /local/data/mini_od_person/test/images
+  val_annotations_path: /local/data/mini_od_person/test/annotations
   validation_split: 0.1
 
 preprocessing:
@@ -62,7 +63,7 @@ data_augmentation:
 training:
   dropout: null
   batch_size: 64
-  epochs: 400
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.0025
@@ -88,8 +89,8 @@ postprocessing:
   max_detection_boxes: 100
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

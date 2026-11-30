@@ -10,6 +10,8 @@
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
 import tensorflow as tf
+import os
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 
 

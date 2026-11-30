@@ -1,5 +1,5 @@
 ###################################################################################
-#   Copyright (c) 2021 STMicroelectronics.
+#   Copyright (c) 2020-2026 STMicroelectronics.
 #   All rights reserved.
 #   This software is licensed under terms that can be found in the LICENSE file in
 #   the root directory of this software component.
@@ -21,7 +21,10 @@ extra or specific messags is added.
 import time as t
 import socket
 
-import iris.debug
+try:
+    from iris import debug as iris_debug  # pylint: disable=import-error
+except ImportError:  # pragma: no cover
+    iris_debug = None
 
 from .ai_runner import AiHwDriver
 from .ai_runner import HwIOError
@@ -101,6 +104,7 @@ class FvpHwDriver(AiHwDriver):
         """Constructor"""
         self._hostname = None
         self._port = 0
+        self._iris_port = 0
         self._iris_model = None
         self._iris_cpu = None
         self._kill_on_exist = False
@@ -146,7 +150,10 @@ class FvpHwDriver(AiHwDriver):
         if self._hostname is None:
             raise HwIOError(msg_err)
 
-        self._iris_model = iris.debug.NetworkModel(host="localhost", port=self._iris_port)
+        if iris_debug is None:
+            raise HwIOError("iris.debug module is not installed")
+
+        self._iris_model = iris_debug.NetworkModel(host="localhost", port=self._iris_port)
         self._iris_cpu = self._iris_model.get_cpus()[0]
         self._kill_on_exist = 'kill-on-exist' in desc
 
@@ -216,8 +223,8 @@ class FvpHwDriver(AiHwDriver):
                                             count=len(data[_currPos:_currPos + _size]))
                 _currPos += _size
             except Exception as err:
-                self._logger.info(f"Exception during write {err} {len(data[_currPos:_currPos+_size])}"
-                                  f"bytes @ {hex(target_add+_currPos)}")
+                self._logger.info(f"Exception during write {err} {len(data[_currPos:_currPos + _size])}"
+                                  f"bytes @ {hex(target_add + _currPos)}")
                 raise HwIOError(err)
 
         return len(data)

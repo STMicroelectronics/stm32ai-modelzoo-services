@@ -1,0 +1,95 @@
+general:
+  project_name: gaze_estimation
+  saved_models_dir: saved_models
+  seed: 42
+  display_figures: false
+
+operation_mode: training
+
+dataset:
+  dataset_name: "ethxgaze"
+  data_dir: "/local/data/mz_datasets/gaze_estimation/xgaze_224"  # root containing labeled train/val HDF5 folders
+  # The official ETH-XGaze test split is unlabeled and is not used for training.
+  train_split: "train"
+  val_split: "val"
+  workers: 8
+  worker_seeding: all
+  pin_mem: true
+  use_multi_epochs_loader: false
+
+preprocessing:
+  rescaling: {scale: 1/255, offset: 0}
+  resizing:
+    interpolation: bilinear
+    aspect_ratio: fit
+  color_mode: rgb
+  normalization:
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+data_augmentation:
+  augmentation_mode: deployment
+  shared_hflip_probability: 0.5
+  degradation:
+    detector_input_size: 128
+    crop_from_detector_tensor_probability: 0.25
+    box_translation_fraction: 0.04
+    box_scale_fraction: 0.08
+    min_face_resolution: 96
+    max_face_resolution: 160
+    blur_probability: 0.20
+    blur_sigma_min: 0.10
+    blur_sigma_max: 0.90
+    brightness_fraction: 0.10
+    contrast_fraction: 0.10
+    gamma_min: 0.90
+    gamma_max: 1.12
+    noise_std_max: 0.010
+    jpeg_probability: 0.15
+    jpeg_quality_min: 70
+    jpeg_quality_max: 95
+
+model:
+  framework: 'torch'
+  model_name: 'mobilenetv2_w035_pt'
+  pretrained: true
+  pretrained_dataset_name: "imagenet"
+  # Provide a local architecture-matching ImageNet checkpoint;
+  # leave null only when a matching ImageNet checkpoint is registered.
+  model_path: null
+  input_shape: [3, 224, 224]
+  dropout: 0.1
+
+training:
+  epochs: 1
+  batch_size: 64
+  validation_batch_size: 64
+  resume_training_from: null
+
+  optimizer:
+    opt: 'adamw'
+    lr: 0.0001
+    weight_decay: 0.0001
+
+  lr_scheduler:
+    sched: 'cosine'
+    T_max: 30
+    eta_min: 0.0
+
+  lambda_geo: 1.0
+  lambda_smooth: 0.1
+  smooth_beta: 0.1
+  grad_clip_norm: 1.0
+  early_stopping_patience: 8
+  freeze_bn_stats: false
+  amp: false
+  amp_impl: "native"
+  amp_dtype: "float16"
+  log_tb: false
+
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

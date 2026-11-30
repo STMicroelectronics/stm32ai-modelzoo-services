@@ -1,11 +1,10 @@
-
-# STM32AI Model Zoo – Docker Setup & Usage
+# Docker Setup & Usage
 
 Docker ensures the reproducibility and portability of the execution environment, regardless of the operating system used (Windows, Linux, etc.). With Docker, all dependencies, tools, and required configurations are encapsulated in a single image, avoiding compatibility issues and manual setup. This greatly simplifies deployment, execution, and sharing of the project, while ensuring that results will be identical on any machine.
 
 This guide explains how to build the STM32AI Model Zoo Docker image and run it on GPU or CPU with launcher.sh, including dataset mounting and typical training workflows.
 
-## Requirements
+## Requirements 
 - Docker 24+
 - GPU on Linux: NVIDIA driver + NVIDIA Container Toolkit (enables `docker run --gpus all`)
 - GPU on Windows (Docker Desktop, WSL2): enable GPU support in Docker Desktop; ensure NVIDIA driver on Windows (no manual `nvidia-docker` install)
@@ -21,8 +20,8 @@ bash docker/launcher.sh --cpu
 ```
 
 ## Image Contents
-- Base: `nvidia/cuda:12.6.3-cudnn-devel-ubuntu24.04`
-- Python 3.12, virtualenv, pip
+- Base: `nvidia/cuda:12.8.1-cudnn-devel-ubuntu24.04`
+- Python 3.13.12 (built from the official source archive, version set by the `PYTHON_VERSION` build arg), virtualenv, pip
 - Project copied to `/workspace/stm32ai-modelzoo-services`
 - Virtualenv at `/workspace/stm32ai-modelzoo-services/.venv` with `requirements.txt` installed
 - `PYTHONPATH` includes `/workspace/stm32ai-modelzoo-services`
@@ -65,8 +64,8 @@ ls -la /workspace/stm32ai-modelzoo-services/image_classification/datasets
 
 ### Experiments outputs
 Experiment outputs generated inside the container are saved on the host via bind mounts: 
-- Tensorflow: `<use_case>/tf/src/experiments_outputs`
-- PyTorch (IC/OD): `<use_case>/pt/src/experiments_outputs`
+- Tensorflow: `<use_case>/experiments_outputs`
+- PyTorch (IC/OD): `<use_case>/experiments_outputs`
 
 ## Run inside the container
 The container starts in `/workspace`. The venv is auto-activated via `~/.bashrc` in interactive shells, but you can source it explicitly:
@@ -75,19 +74,6 @@ source /workspace/stm32ai-modelzoo-services/.venv/bin/activate
 cd /workspace/stm32ai-modelzoo-services/image_classification
 python stm32ai_main.py --config-name user_config_pt.yaml
 ```
-
-### Optional: Clone stm32ai-modelzoo inside container
-Repository: [stm32ai-modelzoo (GitHub)](https://github.com/STMicroelectronics/stm32ai-modelzoo/tree/main)
-You can ask the image build to clone the external repo into `/workspace/stm32ai-modelzoo`:
-> [!NOTE]
-To enable on-demand cloning of the `stm32ai-modelzoo` repo into `/workspace/stm32ai-modelzoo`, set `CLONE_STM32AI_MODELZOO=true` (optionally `STM32AI_MODELZOO_BRANCH` and `STM32AI_MODELZOO_DIRNAME`) before build; cloning occurs at image build time and is cached by Docker.
-Example:
-```bash
-export CLONE_STM32AI_MODELZOO=true
-export STM32AI_MODELZOO_BRANCH=main
-bash docker/launcher.sh
-```
-<br>
 
 ### Proxy support (if needed)
 The launcher forwards common proxy args automatically if set in your environment:
@@ -118,9 +104,9 @@ docker build \
 With `--ipc=host`, the container uses the host `/dev/shm` and `--shm-size` is ignored.
 
 - GPU compatibility check:
-  - The base image uses CUDA 12.6; ensure your host NVIDIA driver supports CUDA 12.x. Validate with `nvidia-smi` on the host and a quick container check:
+  - The base image uses CUDA 12.8 to match the CUDA 12.8 PyTorch wheels in `requirements.txt`; ensure your host NVIDIA driver supports CUDA 12.x. Validate with `nvidia-smi` on the host and a quick container check:
     ```bash
-    docker run --rm --gpus all nvidia/cuda:12.6.3-base-ubuntu24.04 nvidia-smi
+      docker run --rm --gpus all nvidia/cuda:12.8.1-base-ubuntu24.04 nvidia-smi
     ```
 ## License
 This is licensed under the SLA0044 License. See the [LICENSE](./LICENSE.md) file.

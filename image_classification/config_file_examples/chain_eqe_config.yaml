@@ -1,13 +1,15 @@
-model:
-   model_path: ../../stm32ai-modelzoo/image_classification/mobilenetv1/ST_pretrainedmodel_public_dataset/tf_flowers/mobilenetv1_a025_96_grayscale_tfs/mobilenetv1_a025_96_grayscale_tfs.keras
-
 operation_mode: chain_eqe
 
+model :
+  model_name: mobilenetv1_a025
+  input_shape: (224, 224, 3)
+  model_precision: float32
+
 dataset:
-  dataset_name: tf_flowers
-  class_names: [daisy, dandelion, roses, sunflowers, tulips]
-  test_path: ./datasets/flower_photos_testset
-  quantization_path: ./datasets/flower_photos
+  dataset_name: food101
+  classes_file_path: ./datasets/labels_food101.txt
+  test_path: /local/datasets/ic_food101_official/test
+  quantization_path: /local/datasets/ic_food101_official/quant
 
 preprocessing:
   rescaling:
@@ -16,7 +18,7 @@ preprocessing:
   resizing:
     interpolation: nearest
     aspect_ratio: fit
-  color_mode: grayscale
+  color_mode: rgb
 
 quantization:
    quantizer: TFlite_converter
@@ -26,8 +28,8 @@ quantization:
    export_dir: quantized_models
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

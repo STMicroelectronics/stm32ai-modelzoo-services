@@ -204,7 +204,7 @@ class BaseTrainer:
             stop = self._run_validation_epoch(epoch)
             if (epoch + 1) % self.save_every == 0:
                 self.save_snapshot(epoch=epoch + 1)
-                self.save_checkpoint(epoch + 1, ckpt_name=f"checkpoint_epoch_{epoch + 1}")
+                self.save_checkpoint(epoch + 1, ckpt_name=f"checkpoint_epoch_{epoch + 1}.pth")
             if stop:
                 print(f"[INFO] Early stopping triggered at epoch {epoch + 1}. Stopping training.")
                 break

@@ -12,6 +12,8 @@ import os
 import numpy as np
 import cv2
 
+from image_classification.tf.src.utils import get_predicted_class
+
 # Suppress warnings and TensorFlow logs for cleaner output
 import warnings
 warnings.filterwarnings("ignore")
@@ -75,8 +77,8 @@ class KerasModelPredictor:
         scores = np.squeeze(scores) # Remove single-dimensional entries
         if scores.shape == ():  # Handle the case where scores is a scalar
             scores = [scores]
-        max_score_index = np.argmax(scores)
-        prediction_score = 100 * scores[max_score_index]
+        max_score_index, max_score = get_predicted_class(scores)
+        prediction_score = 100 * max_score
         predicted_label = self.class_names[max_score_index]
         print("predicted_label", predicted_label)
         print("prediction_score", prediction_score)

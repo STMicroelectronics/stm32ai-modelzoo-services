@@ -9,6 +9,7 @@
 
 import os
 from pathlib import Path
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import OmegaConf, DictConfig
@@ -16,7 +17,9 @@ from munch import DefaultMunch
 from typing import List
 
 from common.utils.cfg_utils import postprocess_config_dict, check_config_attributes, parse_tools_section, \
-                      parse_benchmarking_section, parse_mlflow_section, parse_top_level, check_hardware_type
+                      parse_benchmarking_section, parse_mlflow_section, parse_top_level, check_hardware_type, \
+                      set_full_dataset_name
+
 
 def mlflow_ini(cfg: DictConfig = None) -> None:
     """
@@ -72,7 +75,7 @@ def _parse_general_section(cfg: DictConfig,
 def _parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictConfig = None) -> None:
     # cfg: dictionary containing the 'dataset' section of the configuration file
 
-    legal = ["name", "dataset_name", "root_folder", "n_speakers", "file_extension", "num_training_samples",
+    legal = ["name", "dataset_name", "dataset_subsetname", "root_folder", "n_speakers", "file_extension", "num_training_samples",
              "num_validation_samples", "num_test_samples", "random_seed", "clean_train_files_path",
              "clean_test_files_path", "noisy_train_files_path", "noisy_test_files_path", "shuffle"]
     one_or_more = ["name", "dataset_name"]
@@ -101,7 +104,8 @@ def _parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictC
                                     "Please check the 'dataset' section of your configuration file.")
 
 def _parse_model_section(cfg, mode, mode_groups):
-    legal = ["model_type", "state_dict_path", "model_path", "model_name", "framework"]
+    legal = ["model_type", "state_dict_path", "model_path", "model_name", "framework", 
+             "input_shape", "pretrained_dataset_name", "model_precision"]
     if mode in mode_groups.training:
         one_or_more = ["model_name", "model_type"]
         required = []
@@ -109,7 +113,8 @@ def _parse_model_section(cfg, mode, mode_groups):
         one_or_more = ["model_path", "model_name", "model_type"]
         required = []
     else:
-        required = ["model_path"]
+#        required = ["model_path"]
+        required = []
         one_or_more = []
 
     check_config_attributes(cfg, specs={"legal": legal, "all": required, "one_or_more": one_or_more},
@@ -119,6 +124,12 @@ def _parse_model_section(cfg, mode, mode_groups):
     # model.model_name
     if cfg.model_name is None:
         cfg.model_name = cfg.model_type
+
+    if cfg.model_path and str(cfg.model_path).lower().endswith((".pt", ".pth", ".pth.tar")) \
+            and not cfg.model_name:
+        raise ValueError("\nThe `model_path` attribute in the `model` section points to a PyTorch checkpoint "
+                         f"({cfg.model_path}).\nPlease also provide the `model_name` attribute so that the "
+                         "model can be built before its weights are loaded.")
 
 
 
@@ -146,18 +157,21 @@ def _parse_training_section(cfg):
     check_config_attributes(cfg, specs={"legal": legal, "all": required}, section="training")
 
 def _parse_quantization_section(cfg):
-    legal = ["num_quantization_samples", "random_seed", "noisy_quantization_files_path",
+    legal = ["quantization_type", "num_quantization_samples", "random_seed", "noisy_quantization_files_path",
              "static_sequence_length", "static_axis_name", "granularity", "onnx_quant_parameters", 
-             "reduce_range", "onnx_extra_options", "quantizer"]
+             "reduce_range", "onnx_extra_options", "quantizer", "export_dir"]
     required = ["static_sequence_length", "static_axis_name", "granularity", "onnx_quant_parameters",
                 "reduce_range", "quantizer"]
-
+    # Set default values of missing optional arguments
+    if not cfg.export_dir:
+        cfg.export_dir = "quantized_models"
+    if not cfg.granularity:
+        cfg.granularity = "per_channel"
     check_config_attributes(cfg, specs={"legal": legal, "all": required}, section="quantization")
 
 def _parse_evaluation_section(cfg):
     legal = ["logs_path", "device", "fixed_sequence_length"]
     required = ["logs_path", "device"]
-
     check_config_attributes(cfg, specs={"legal": legal, "all": required}, section="evaluation")
 
 def _parse_deployment_section(cfg):
@@ -231,10 +245,22 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
         _parse_dataset_section(cfg.dataset, 
                               mode=cfg.operation_mode, 
                               mode_groups=mode_groups)
+    mode = cfg.operation_mode
     # Model section parsing
-    _parse_model_section(cfg.model,
-                         mode=cfg.operation_mode,
-                         mode_groups=mode_groups)
+    if cfg.model: 
+        _parse_model_section(cfg.model,
+                            mode=cfg.operation_mode,
+                            mode_groups=mode_groups)
+        # [LFO] To be put in common code...
+        
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "w8a8_ptq"
+        set_full_dataset_name(cfg)
 
     # Training section parsing
     if cfg.operation_mode in mode_groups.training:

@@ -6,7 +6,7 @@
 #  * the root directory of this software component.
 #  * If no LICENSE file comes with this software, it is provided AS-IS.
 #  *--------------------------------------------------------------------------------------------*/
-FROM nvidia/cuda:12.6.3-cudnn-devel-ubuntu24.04
+FROM nvidia/cuda:12.8.1-cudnn-devel-ubuntu24.04
 
 #optional: proxy settings
 # ARG HTTP_PROXY
@@ -15,11 +15,6 @@ FROM nvidia/cuda:12.6.3-cudnn-devel-ubuntu24.04
 # ARG https_proxy
 # ARG NO_PROXY
 # ARG no_proxy
-
-# Optional: conditionally clone stm32ai-modelzoo during build
-ARG CLONE_STM32AI_MODELZOO=true
-ARG STM32AI_MODELZOO_BRANCH=main
-ARG STM32AI_MODELZOO_DIRNAME=stm32ai-modelzoo
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -31,12 +26,21 @@ ENV DEBIAN_FRONTEND=noninteractive
 # ENV NO_PROXY=$NO_PROXY
 # ENV no_proxy=$no_proxy
 
+ARG PYTHON_VERSION=3.13.12
+
 RUN apt-get update && \
     apt-get install -y \
-    python3.12 \
-    python3.12-venv \
-    python3.12-dev \
-    python3-pip \
+    build-essential \
+    libbz2-dev \
+    libffi-dev \
+    libgdbm-dev \
+    liblzma-dev \
+    libncurses-dev \
+    libreadline-dev \
+    libsqlite3-dev \
+    libssl-dev \
+    uuid-dev \
+    zlib1g-dev \
     libgl1 \
     git \
     git-lfs \
@@ -46,8 +50,21 @@ RUN apt-get update && \
     curl \
     libglib2.0-0 \
     ca-certificates && \
-    ln -sf /usr/bin/python3.12 /usr/bin/python && \
-    ln -sf /usr/bin/pip3 /usr/bin/pip
+    rm -rf /var/lib/apt/lists/*
+
+# Build the exact CPython version from the official source archive
+RUN cd /tmp && \
+    wget -q https://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYTHON_VERSION}.tgz && \
+    tar -xzf Python-${PYTHON_VERSION}.tgz && \
+    cd Python-${PYTHON_VERSION} && \
+    ./configure --enable-optimizations --with-ensurepip=install && \
+    make -j"$(nproc)" && \
+    make altinstall && \
+    cd / && rm -rf /tmp/Python-${PYTHON_VERSION}* && \
+    ln -sf /usr/local/bin/python3.13 /usr/local/bin/python && \
+    ln -sf /usr/local/bin/python3.13 /usr/local/bin/python3 && \
+    ln -sf /usr/local/bin/pip3.13 /usr/local/bin/pip && \
+    ln -sf /usr/local/bin/pip3.13 /usr/local/bin/pip3
 
 RUN mkdir -p /opt/datasets
 
@@ -58,25 +75,6 @@ ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64:/usr/local/nvidia/lib:/usr/local/nvidi
 
 RUN mkdir -p /workspace/stm32ai-modelzoo-services
 COPY . /workspace/stm32ai-modelzoo-services
-
-## On-demand clone of stm32ai-modelzoo into /workspace with branch fallback
-RUN if [ "$CLONE_STM32AI_MODELZOO" = "true" ]; then \
-            set -e; \
-            echo "[Dockerfile] Cloning stm32ai-modelzoo (requested branch: $STM32AI_MODELZOO_BRANCH)"; \
-            DEST="/workspace/$STM32AI_MODELZOO_DIRNAME"; \
-            if [ -d "$DEST/.git" ] || [ -d "$DEST" ]; then \
-                echo "[Dockerfile] Target exists: $DEST — skipping clone."; \
-            else \
-                if git ls-remote --exit-code --heads https://github.com/STMicroelectronics/stm32ai-modelzoo.git "$STM32AI_MODELZOO_BRANCH" >/dev/null 2>&1; then \
-                    git clone --depth 1 -b "$STM32AI_MODELZOO_BRANCH" https://github.com/STMicroelectronics/stm32ai-modelzoo.git "$DEST"; \
-                else \
-                    echo "[Dockerfile] Branch '$STM32AI_MODELZOO_BRANCH' not found; falling back to 'main'"; \
-                    git clone --depth 1 -b main https://github.com/STMicroelectronics/stm32ai-modelzoo.git "$DEST"; \
-                fi; \
-            fi; \
-        else \
-            echo "[Dockerfile] Skipping stm32ai-modelzoo clone"; \
-        fi
 
 RUN python -m venv /workspace/stm32ai-modelzoo-services/.venv && \
     /bin/bash -c "source /workspace/stm32ai-modelzoo-services/.venv/bin/activate && pip install --upgrade pip && pip install --no-cache-dir -r /workspace/stm32ai-modelzoo-services/requirements.txt"

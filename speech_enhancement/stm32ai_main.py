@@ -9,11 +9,12 @@
 
 import hydra
 import argparse
+import os
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 from pathlib import Path
 from omegaconf import DictConfig
 from hydra.core.hydra_config import HydraConfig
-import os
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))

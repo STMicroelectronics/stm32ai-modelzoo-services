@@ -7,6 +7,7 @@
 #  * If no LICENSE file comes with this software, it is provided AS-IS.
 #  *--------------------------------------------------------------------------------------------*/
 import numpy as np
+import torch
 import tensorflow as tf
 from matplotlib import gridspec, pyplot as plt
 import os
@@ -59,7 +60,11 @@ def vis_segmentation(image_path: str = None, seg_map: np.ndarray = None, cfg: Di
 
     """
     # Some instrumental parameters
-    class_names = cfg.dataset.class_names
+    #class_names = cfg.dataset.class_names
+    class_names = getattr(cfg.dataset, "class_names", None)
+    if not class_names:
+        num_classes = getattr(cfg.dataset, "num_classes", 0)
+        class_names = [f"class_{i}" for i in range(num_classes)]
     cpp = cfg.preprocessing
     nb_channels = 1 if cpp.color_mode == "grayscale" else 3
     interpolation = cpp.resizing.interpolation
@@ -158,6 +163,43 @@ def get_batch_data_and_masks(images, masks, nchw=True):
         batch_masks = np.transpose(batch_masks, axes_order)
     return batch_data, batch_masks
 
+
+def torch_segmentation_dataset_to_np_array(input_loader):
+    """
+    Converts a PyTorch DataLoader into NumPy arrays.
+
+    Parameters
+    ----------
+    input_loader : torch.utils.data.DataLoader
+        DataLoader returning (images, labels).
+
+    Returns
+    -------
+    images_np : np.ndarray
+        Image tensor of shape (N, C, H, W).
+
+    labels_np : np.ndarray
+        Label tensor concatenated across all batches.
+    """
+
+    all_images = []
+    all_labels = []
+
+    with torch.no_grad():
+
+        for images, labels in input_loader:
+
+            all_images.append(images.cpu().numpy())
+            all_labels.append(labels.cpu().numpy())
+
+    images_np = np.concatenate(all_images, axis=0)
+    labels_np = np.concatenate(all_labels, axis=0)
+
+    print(f"[INFO] Dataset converted to NumPy")
+    print(f"[INFO] Images shape : {images_np.shape}")
+    print(f"[INFO] Labels shape : {labels_np.shape}")
+
+    return images_np, labels_np
 
 def tf_segmentation_dataset_to_np_array(input_ds: tf.data.Dataset = None, nchw: bool = True) -> tuple:
     """

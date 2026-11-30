@@ -4,8 +4,13 @@ general:
   saved_models_dir: saved_models
   display_figures: True
   global_seed: 123
-  gpu_memory_limit: 4  
+  gpu_memory_limit: 4 
+
 operation_mode: chain_tb
+
+model:
+  model_name: st_ign  # choices=['st_ign', 'st_gmp', 'custom_model']
+  input_shape: (24, 3, 1)
 
 dataset:
   dataset_name: wisdm  # wisdm or mobility_v1
@@ -15,19 +20,14 @@ dataset:
   test_path: # need paths to test.pkl for mobility_v1
   test_split: 0.25
 
-
 preprocessing:
   gravity_rot_sup: True
   normalization: False
 
-model:
-  model_name: st_ign  # choices=['st_ign', 'st_gmp', 'custom_model']
-  input_shape: (24, 3, 1)
-
 training:
   dropout: 0.5     # Optional, only used for `ign` or `gmp` model use it if you want a dropout layer to be included in the model
   batch_size: 256
-  epochs: 200
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.001
@@ -48,15 +48,15 @@ tools:
    stedgeai:
       optimization: balanced
       on_cloud: True
-      path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-   path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking:
   board: B-U585I-IOT02A
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

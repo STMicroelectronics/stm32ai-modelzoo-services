@@ -350,39 +350,37 @@ def load_dataset(cfg: DictConfig = None,
         and test datasets.
     """
 
-    training_path = cfg.dataset.training_path
-    training_masks_path = cfg.dataset.training_masks_path
-    training_files_path = cfg.dataset.training_files_path
-    validation_path = cfg.dataset.validation_path
-    validation_masks_path = cfg.dataset.validation_masks_path
-    validation_files_path = cfg.dataset.validation_files_path
+    train_images_path = cfg.dataset.train_images_path
+    train_annotations_path = cfg.dataset.train_annotations_path
+    train_files_path = cfg.dataset.train_files_path
+    val_images_path = cfg.dataset.val_images_path
+    val_annotations_path = cfg.dataset.val_annotations_path
+    val_files_path = cfg.dataset.val_files_path
     quantization_path = cfg.dataset.quantization_path
-    quantization_masks_path = cfg.dataset.quantization_masks_path
-    quantization_files_path = cfg.dataset.quantization_files_path
-    test_path = cfg.dataset.test_path
-    test_masks_path = cfg.dataset.test_masks_path
+    test_images_path = cfg.dataset.test_images_path
+    test_annotations_path = cfg.dataset.test_annotations_path
     test_files_path = cfg.dataset.test_files_path
     seed = cfg.dataset.seed
 
     # Set a default value to 32 for the 'evaluation' mode in case a 'training' section is not available
     batch_size = cfg.training.batch_size if cfg.training else 32
 
-    if training_path and not validation_path:
+    if train_images_path and not val_images_path:
         # There is no validation. We split the training set in two to create one.
-        train_ds, val_ds = _get_train_val_ds(images_path=training_path, images_masks=training_masks_path,
-                                            files_path=training_files_path, cfg=cfg, image_size=image_size,
+        train_ds, val_ds = _get_train_val_ds(images_path=train_images_path, images_masks=train_annotations_path,
+                                            files_path=train_files_path, cfg=cfg, image_size=image_size,
                                             batch_size=batch_size, seed=seed, shuffle=True, to_cache=False)
-    elif training_path and validation_path:
-        train_ds = get_ds(images_path=training_path, images_masks=training_masks_path,
-                          files_path=training_files_path, cfg=cfg, image_size=image_size,
+    elif train_images_path and val_images_path:
+        train_ds = get_ds(images_path=train_images_path, images_masks=train_annotations_path,
+                          files_path=train_files_path, cfg=cfg, image_size=image_size,
                           batch_size=batch_size, seed=seed, shuffle=True, to_cache=False)
 
-        val_ds = get_ds(images_path=validation_path, images_masks=validation_masks_path,
-                        files_path=validation_files_path, cfg=cfg, image_size=image_size,
+        val_ds = get_ds(images_path=val_images_path, images_masks=val_annotations_path,
+                        files_path=val_files_path, cfg=cfg, image_size=image_size,
                         batch_size=batch_size, seed=seed, shuffle=False, to_cache=False)
-    elif validation_path:
-        val_ds = get_ds(images_path=validation_path, images_masks=validation_masks_path,
-                        files_path=validation_files_path, cfg=cfg, image_size=image_size,
+    elif val_images_path:
+        val_ds = get_ds(images_path=val_images_path, images_masks=val_annotations_path,
+                        files_path=val_files_path, cfg=cfg, image_size=image_size,
                         batch_size=batch_size, seed=seed, shuffle=False, to_cache=False)
         train_ds = None
     else:
@@ -390,16 +388,15 @@ def load_dataset(cfg: DictConfig = None,
         val_ds = None
 
     if quantization_path:
-        quantization_ds = get_ds(images_path=quantization_path, images_masks=quantization_masks_path,
-                                 files_path=quantization_files_path, cfg=cfg, image_size=image_size,
+        quantization_ds = get_ds(images_path=quantization_path, cfg=cfg, image_size=image_size,
                                  batch_size=1, seed=seed, shuffle=False, to_cache=False)
         if cfg.dataset.quantization_split:
             dataset_size = int(len(quantization_ds) * cfg.dataset.quantization_split)
             quantization_ds = quantization_ds.take(dataset_size)
     elif train_ds is not None:
         # reload train_ds but with batch_size = 1, which is mandatory for tflite converter execution
-        quantization_ds = get_ds(images_path=training_path, images_masks=training_masks_path,
-                                 files_path=training_files_path, cfg=cfg, image_size=image_size,
+        quantization_ds = get_ds(images_path=train_images_path, images_masks=train_annotations_path,
+                                 files_path=train_files_path, cfg=cfg, image_size=image_size,
                                  batch_size=1, seed=seed, shuffle=False, to_cache=False)
         if cfg.dataset.quantization_split:
             dataset_size = int(len(quantization_ds) * cfg.dataset.quantization_split)
@@ -407,8 +404,8 @@ def load_dataset(cfg: DictConfig = None,
     else:
         quantization_ds = None
 
-    if test_path:
-        test_ds = get_ds(images_path=test_path, images_masks=test_masks_path,
+    if test_images_path:
+        test_ds = get_ds(images_path=test_images_path, images_masks=test_annotations_path,
                          files_path=test_files_path, cfg=cfg, image_size=image_size,
                          batch_size=batch_size, seed=seed, shuffle=False, to_cache=False)
     else:

@@ -6,6 +6,6 @@
 #  * If no LICENSE file comes with this software, it is provided AS-IS.
 #  *--------------------------------------------------------------------------------------------*/
 
-from .convlstm import ConvLSTMDenoiser
-from .stft_tcnn import STFTTCNN, DepthwiseSeparableConv
-from .custom import Custom
+from .convlstm import ConvLSTMDenoiser, get_convlstm
+from .stft_tcnn import STFTTCNN, DepthwiseSeparableConv, get_stfttcnn
+from .custom import Custom, get_custom

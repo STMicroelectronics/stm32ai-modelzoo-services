@@ -29,7 +29,7 @@ from common.data_augmentation import \
             check_fill_and_interpolation, transform_images, check_dataaug_argument, \
             get_flip_matrix, get_translation_matrix, get_rotation_matrix, \
             get_shear_matrix, get_zoom_matrix
-from .pose_random_utils import objdet_apply_change_rate, pose_apply_change_rate
+from .pose_random_utils import pose_apply_change_rate
 from pose_estimation.tf.src.data_augmentation import swap_list_dict
 
 def _xywh_to_xy1xy2(boxes):
@@ -266,54 +266,142 @@ def _transform_keypoints(kpts, transforms, image_width, image_height):
     trd_kpts = tf.transpose(trd_kpts,[0,1,3,2]) # shape (batch_size,num_boxes,keypoints,3)
 
     trd_kpts = tf.reshape(trd_kpts,[batch_size,num_boxes,-1])
+    trd_kpts.set_shape(kpts.shape)
     
     return trd_kpts
 
+
+def _to_label_matrix(im_transforms, img_height, img_width):
+    """
+    Converts transformation matrices that apply to image pixels into the equivalent matrices
+    that apply to normalized labels coordinates (x and y in [0, 1], the center of the image is
+    at 0.5). Labels are then transformed with exactly the same transform as the images,
+    whatever the aspect ratio of the images.
+
+    Arguments:
+        im_transforms:
+            Transforms in the 8 values format used by `transform_images`
+            Shape: [batch_size, 8]
+        img_height, img_width:
+            Height and width of the images in pixels (float32 scalars)
+
+    Returns:
+        Transforms to apply to normalized labels, shape: [batch_size, 8]
+    """
+
+    batch_size = tf.shape(im_transforms)[0]
+    matrices = tf.concat([im_transforms, tf.ones([batch_size, 1], dtype=tf.float32)], axis=-1)
+    matrices = tf.reshape(matrices, [batch_size, 3, 3])
+
+    # Normalized coordinates -> pixel indexes (pixel centers are at integer indexes)
+    to_pixels = tf.stack([tf.stack([img_width, 0., -0.5]),
+                          tf.stack([0., img_height, -0.5]),
+                          tf.constant([0., 0., 1.])])
+    label_matrices = tf.matmul(tf.matmul(tf.linalg.inv(to_pixels)[None], matrices), to_pixels[None])
+    label_matrices = label_matrices / label_matrices[:, 2:3, 2:3]
+
+    return tf.reshape(label_matrices, [batch_size, 9])[:, :8]
+
+
+def _apply_pose_transform(images, labels, im_transforms, fill_mode, interpolation, fill_value, change_rate):
+    """
+    Applies the same transform to the images, the boxes and the keypoints of the labels
+    and mixes the result with the original data according to `change_rate`.
+
+    Arguments:
+        images:
+            Shape: [batch_size, height, width, channels]
+        labels:
+            ([class, x_center, y_center, w, h]+3*keypoints) format
+            Shape: [batch_size, num_labels, 5+3*keypoints]
+        im_transforms:
+            Transforms applied to the images pixels, shape: [batch_size, 8]
+    """
+
+    images_shape = tf.shape(images)
+    img_height = tf.cast(images_shape[1], tf.float32)
+    img_width = tf.cast(images_shape[2], tf.float32)
+
+    lb_transforms = _to_label_matrix(im_transforms, img_height, img_width)
+
+    classes = labels[..., 0:1]
+    boxes = labels[..., 1:5]
+    keypoints = labels[..., 5:]
+
+    transformed_images = transform_images(images, im_transforms, fill_mode=fill_mode,
+                                          fill_value=fill_value, interpolation=interpolation)
+    transformed_boxes = _transform_boxes(boxes, lb_transforms, 1., 1.)
+    transformed_kpts = _transform_keypoints(keypoints, lb_transforms, image_width=1., image_height=1.)
+
+    images_aug, boxes_aug, kpts_aug = pose_apply_change_rate(
+            images, boxes, keypoints, transformed_images, transformed_boxes, transformed_kpts, change_rate=change_rate)
+    labels_aug = tf.concat([classes, boxes_aug, kpts_aug], axis=-1)
+
+    return images_aug, labels_aug
+
 #------------------------- Random flip -------------------------
 
-def _keypoints_rightleft_swap(kpts):
+def _keypoints_rightleft_swap(kpts, flip_indices=None, nb_kpts=None):
     """
-    This function swaps right and left keypoints based on a dictionnary provided in swap_list_dict.py
-    Right and left keypoints must be swapped if the image is flipped.
+    This function swaps right and left keypoints. Right and left keypoints must be swapped if
+    the image is flipped (the pose is mirrored).
+    The permutation is `flip_indices` (`dataset.flip_indices` of the YAML file). If it is not provided,
+    the known presets of swap_list_dict.py are used and, if there is none for this number of keypoints,
+    the keypoints are left unchanged.
 
     Arguments:
         kpts:
             The keypoints
             Shape : [batch, num_labels, 3*keypoints]
+        flip_indices:
+            Optional list of integers, permutation of the keypoints
+        nb_kpts:
+            Optional, number of keypoints if known (otherwise deduced from the static shape of `kpts`)
 
     Returns:
         The swapped keypoints.
     """
 
-#    from swap_list_dict import swap_list_dict
-
     sh = tf.shape(kpts)
-    nb_kpts = sh[2]//3
 
-    class Lambda:
-        # This is made to bypass the python limitation of
-        #   defining only one lambda function in a list
-        def __init__(self,x):
-            self.x = x
-        def __call__(self):
-            return self.x
+    if nb_kpts is None and kpts.shape[-1] is not None:
+        nb_kpts = kpts.shape[-1] // 3
 
-    def default(): return tf.range(nb_kpts)
+    if flip_indices is not None:
+        if nb_kpts is not None and len(flip_indices) != nb_kpts:
+            raise ValueError(f"`flip_indices` has {len(flip_indices)} values but the labels have {nb_kpts} keypoints.")
+        swap_list = tf.constant(list(flip_indices), tf.int32)
+    elif nb_kpts is not None:
+        # The number of keypoints is static: select the permutation in python (also works with XLA)
+        swap_list = tf.constant(swap_list_dict.get(nb_kpts, list(range(nb_kpts))), tf.int32)
+    else:
+        class Lambda:
+            # This is made to bypass the python limitation of
+            #   defining only one lambda function in a list
+            def __init__(self,x):
+                self.x = x
+            def __call__(self):
+                return self.x
 
-    case_functions = [(nb_kpts == key, Lambda(tf.constant(swap_list_dict[key]))) for key in swap_list_dict.keys()]
+        dyn_nb_kpts = sh[2]//3
 
-    swap_list = tf.case(case_functions, default=default, exclusive=True)
+        def default(): return tf.range(dyn_nb_kpts)
+
+        case_functions = [(dyn_nb_kpts == key, Lambda(tf.constant(swap_list_dict[key]))) for key in swap_list_dict.keys()]
+
+        swap_list = tf.case(case_functions, default=default, exclusive=True)
 
     keypoints = tf.reshape(kpts,[sh[0],sh[1],sh[2]//3,3])
     keypoints = tf.gather(keypoints, indices=swap_list, axis=-2)
     swapped_kpts = tf.reshape(keypoints,[sh[0],sh[1],sh[2]])
+    swapped_kpts.set_shape(kpts.shape)
 
     return swapped_kpts
 
-def pose_random_flip(images, labels, mode=None, change_rate=0.5):
+def pose_random_flip(images, labels, mode=None, change_rate=0.5, flip_indices=None):
     """
-    This function randomly flips input images and the bounding boxes
-    in the associated groundtruth labels.
+    This function randomly flips input images and the bounding boxes and
+    keypoints in the associated groundtruth labels.
 
     Setting `change_rate` to 0.5 usually gives good results (don't set
     it to 1.0, otherwise all the images will be flipped).
@@ -321,10 +409,10 @@ def pose_random_flip(images, labels, mode=None, change_rate=0.5):
     Arguments:
         images:
             Input RGB or grayscale images
-            Shape: [batch_size, width, height, channels]
+            Shape: [batch_size, height, width, channels]
         labels:
             Groundtruth labels associated to the images in 
-            ([x_center, y_center, w, h]+3*keypoints) format.
+            ([class, x_center, y_center, w, h]+3*keypoints) format.
             Shape: [batch_size, num_labels, 5+3*keypoints] 
         mode:
             A string representing the flip axis. Either "horizontal",
@@ -336,9 +424,13 @@ def pose_random_flip(images, labels, mode=None, change_rate=0.5):
             the input images will get changed on average (75% won't get
             changed). If it is set to 0.0, no images are changed. If it is
             set to 1.0, all the images are changed.
+        flip_indices:
+            Optional list of integers, the permutation applied to the keypoints when the pose
+            is mirrored (`dataset.flip_indices` in the YAML file). If it is not provided, the
+            known presets for 17 and 13 keypoints are used.
 
     Returns:
-        The flipped images and groundtruth labels with flipped bounding boxes.
+        The flipped images and groundtruth labels with flipped bounding boxes and keypoints.
     """
 
     if mode not in ("horizontal", "vertical", "horizontal_and_vertical"):
@@ -348,11 +440,12 @@ def pose_random_flip(images, labels, mode=None, change_rate=0.5):
 
     images_shape = tf.shape(images)
     batch_size = images_shape[0]
-    image_width = images_shape[1]
-    image_height = images_shape[2]
+    img_height = tf.cast(images_shape[1], tf.float32)
+    img_width = tf.cast(images_shape[2], tf.float32)
 
-    im_matrix = get_flip_matrix(batch_size, width=image_width, height=image_height, mode=mode)
-    lb_matrix = get_flip_matrix(batch_size, width=2., height=2., mode=mode)
+    # The same matrices (random flips in the 'horizontal_and_vertical' mode) must be used for images and labels
+    im_matrix = get_flip_matrix(batch_size, width=img_width, height=img_height, mode=mode)
+    lb_matrix = _to_label_matrix(im_matrix, img_height, img_width)
 
     boxes = labels[..., 1:5]
     keypoints = labels[...,5:]
@@ -360,10 +453,12 @@ def pose_random_flip(images, labels, mode=None, change_rate=0.5):
     flipped_boxes = _transform_boxes(boxes, lb_matrix, image_width=1., image_height=1.)
     flipped_keypoints = _transform_keypoints(keypoints, lb_matrix, image_width=1., image_height=1.)
 
-
-    if mode in ["horizontal","vertical"]:
-        # because the keypoints have been flipped, if the pose is symmetric then right/left must be swapped
-        flipped_keypoints = _keypoints_rightleft_swap(flipped_keypoints)
+    # A single flip mirrors the pose: right and left keypoints must be exchanged. Flipping
+    # along both axes is a rotation and does not change the identity of the keypoints.
+    nb_kpts = keypoints.shape[-1] // 3 if keypoints.shape[-1] is not None else None
+    swapped_keypoints = _keypoints_rightleft_swap(flipped_keypoints, flip_indices, nb_kpts)
+    mirrored = (im_matrix[:, 0] * im_matrix[:, 4] - im_matrix[:, 1] * im_matrix[:, 3]) < 0.
+    flipped_keypoints = tf.where(mirrored[:, None, None], swapped_keypoints, flipped_keypoints)
 
     # Apply the change rate to images and labels
     images_aug, boxes_aug, kpts_aug = pose_apply_change_rate(
@@ -376,24 +471,24 @@ def pose_random_flip(images, labels, mode=None, change_rate=0.5):
 
 #------------------------- Random translation -------------------------
 
-def objdet_random_translation(
+def pose_random_translation(
             images, labels,
             width_factor, height_factor,
             fill_mode='reflect', interpolation='bilinear', fill_value=0.0,
             change_rate=1.0):
     """
     This function randomly translates input images and the bounding boxes
-    in the associated groundtruth labels.
+    and keypoints in the associated groundtruth labels.
 
     Arguments:
         images:
             Input RGB or grayscale images with shape
-            Shape: [batch_size, width, height, channels]
+            Shape: [batch_size, height, width, channels]
         labels:
             Groundtruth labels associated to the images in 
-            (class, x1, y1, x2, y2) format. Bounding box coordinates
-            must be absolute, opposite corners coordinates.
-            Shape: [batch_size, num_labels, 5]
+            ([class, x_center, y_center, w, h]+3*keypoints) format, with
+            normalized coordinates.
+            Shape: [batch_size, num_labels, 5+3*keypoints]
         width_factor:
             A float or a tuple of 2 floats, specifies the range of values
             the horizontal shift factors are sampled from (one per image).
@@ -449,49 +544,19 @@ def objdet_random_translation(
 
     images_shape = tf.shape(images)
     batch_size = images_shape[0]
-    image_width = images_shape[1]
-    image_height = images_shape[2]
-    
-    classes = labels[..., 0]
-    boxes = labels[..., 1:]
-    
+    img_height = tf.cast(images_shape[1], tf.float32)
+    img_width = tf.cast(images_shape[2], tf.float32)
+
+    # Shifts are fractions of the width and of the height of the images
     width_translate = tf.random.uniform(
             [batch_size, 1], minval=width_lower, maxval=width_upper, dtype=tf.float32)
-    width_translate = width_translate * tf.cast(image_width, tf.float32)
-    
     height_translate = tf.random.uniform(
             [batch_size, 1], minval=height_lower, maxval=height_upper, dtype=tf.float32)
-    height_translate = height_translate * tf.cast(image_height, tf.float32)
 
-    translations = tf.cast(
-            tf.concat([width_translate, height_translate], axis=1),
-            dtype=tf.float32)
-
+    translations = tf.concat([width_translate * img_width, height_translate * img_height], axis=1)
     translation_matrix = get_translation_matrix(translations)
-    
-    translated_images = transform_images(
-            images,
-            translation_matrix,
-            interpolation=interpolation,
-            fill_mode=fill_mode,
-            fill_value=fill_value)
 
-    translated_boxes = _transform_boxes(
-            boxes,
-            translation_matrix,
-            image_width,
-            image_height)
-
-    # Apply the change rate to images and labels
-    images_aug, boxes_aug = objdet_apply_change_rate(
-            images, boxes, translated_images, translated_boxes, change_rate=change_rate)
-    classes = tf.expand_dims(labels[..., 0], axis=-1)
-    labels_aug = tf.concat([classes, boxes_aug], axis=-1)
-
-    return images_aug, labels_aug
-
-
-#------------------------- Random rotation -------------------------
+    return _apply_pose_transform(images, labels, translation_matrix, fill_mode, interpolation, fill_value, change_rate)
 
 def _get_3Drotation_matrix(phi, theta, psi, width, height):
     """
@@ -532,20 +597,20 @@ def pose_random_rotation(
                 change_rate=1.0, rotation_type='2D'):
     """
     This function randomly rotates input images and the bounding boxes
-    in the associated groundtruth labels.
+    and keypoints in the associated groundtruth labels.
 
     Arguments:
         images:
             Input RGB or grayscale images with shape
-            Shape: [batch_size, width, height, channels]
+            Shape: [batch_size, height, width, channels]
         labels:
             Groundtruth labels associated to the images in 
-            (class, x1, y1, x2, y2) format. Bounding box coordinates
-            must be absolute, opposite corners coordinates.
-            Shape: [batch_size, num_labels, 5]
+            ([class, x_center, y_center, w, h]+3*keypoints) format, with
+            normalized coordinates.
+            Shape: [batch_size, num_labels, 5+3*keypoints]
         factor:
             A float or a tuple of 2 floats, specifies the range of values the
-            rotation angles are sampled from (one per image). If a scalar 
+            rotation angles are sampled from (one per image). If a scalar
             value v is used, it is equivalent to the tuple (-v, v).
             Rotation angles are in gradients (fractions of 2*pi). A positive 
             angle means rotating counter clock-wise, while a negative angle 
@@ -579,43 +644,30 @@ def pose_random_rotation(
 
     images_shape = tf.shape(images)
     batch_size = images_shape[0]
-    image_width = images_shape[1]
-    image_height = images_shape[2]
+    img_height = tf.cast(images_shape[1], tf.float32)
+    img_width = tf.cast(images_shape[2], tf.float32)
 
     min_angle = factor[0] * 2. * math.pi
     max_angle = factor[1] * 2. * math.pi
     
     if rotation_type=='2D':
         angles = tf.random.uniform([batch_size], minval=min_angle, maxval=max_angle)
-        im_rotation_matrix = get_rotation_matrix(angles, image_width, image_height)
-        lb_rotation_matrix = get_rotation_matrix(angles, 2., 2.)
+        im_rotation_matrix = get_rotation_matrix(angles, img_width, img_height)
     elif rotation_type=='3D':
         phi   = tf.random.uniform([batch_size], minval=min_angle, maxval=max_angle)
         theta = tf.random.uniform([batch_size], minval=min_angle, maxval=max_angle)
         psi   = tf.random.uniform([batch_size], minval=min_angle, maxval=max_angle)
-        im_rotation_matrix = _get_3Drotation_matrix(phi, theta, psi, image_width, image_height)
-        lb_rotation_matrix = _get_3Drotation_matrix(phi, theta, psi, 2., 2.)
+        im_rotation_matrix = _get_3Drotation_matrix(phi, theta, psi, img_width, img_height)
+    else:
+        raise ValueError("Argument `rotation_type` of function `random_rotation`: supported values are '2D' "
+                         "and '3D'. Received {}".format(rotation_type))
 
-
-    classes = labels[..., 0:1]
-    boxes     = labels[..., 1:5]
-    keypoints = labels[...,5:]
-
-    rotated_images = transform_images(images,im_rotation_matrix,fill_mode=fill_mode,fill_value=fill_value,interpolation=interpolation)
-    rotated_boxes = _transform_boxes(boxes,lb_rotation_matrix,1.,1.) #,scale=0.1)
-    rotated_keypoints = _transform_keypoints(keypoints, lb_rotation_matrix, image_width=1., image_height=1.)
-
-    # Apply the change rate to images and labels
-    images_aug, boxes_aug, kpts_aug = pose_apply_change_rate(
-            images, boxes, keypoints, rotated_images, rotated_boxes, rotated_keypoints, change_rate=change_rate)
-    labels_aug = tf.concat([classes, boxes_aug, kpts_aug], axis=-1)
-
-    return images_aug, labels_aug
+    return _apply_pose_transform(images, labels, im_rotation_matrix, fill_mode, interpolation, fill_value, change_rate)
 
 
 #------------------------- Random shear -------------------------
 
-def objdet_random_shear(
+def pose_random_shear(
         images,
         labels,
         factor=None,
@@ -625,12 +677,18 @@ def objdet_random_shear(
         fill_value=0.0,
         change_rate=1.0):
     """
-    This function randomly shears input images.
+    This function randomly shears input images and the bounding boxes
+    and keypoints in the associated groundtruth labels.
 
     Arguments:
         images:
             Input RGB or grayscale images with shape
-            [batch_size, width, height, channels]. 
+            [batch_size, height, width, channels]. 
+        labels:
+            Groundtruth labels associated to the images in 
+            ([class, x_center, y_center, w, h]+3*keypoints) format, with
+            normalized coordinates.
+            Shape: [batch_size, num_labels, 5+3*keypoints]
         factor:
             A float or a tuple of 2 floats, specifies the range of values
             the shear angles are sampled from (one per image). If a scalar 
@@ -658,7 +716,7 @@ def objdet_random_shear(
             changed). If it is set to 0.0, no images are changed. If it is
             set to 1.0, all the images are changed.
     Returns:
-        The sheared images.
+        The sheared images and groundtruth labels with sheared bounding boxes and keypoints.
     """
     
     if axis == 'x':
@@ -674,52 +732,26 @@ def objdet_random_shear(
         
     check_fill_and_interpolation(fill_mode, interpolation, fill_value, function_name=function_name)
 
-    images_shape = tf.shape(images)
-    batch_size = images_shape[0]
-    image_width = images_shape[1]
-    image_height = images_shape[2]
+    batch_size = tf.shape(images)[0]
 
     min_angle = factor[0] * 2. * math.pi
     max_angle = factor[1] * 2. * math.pi
     angles = tf.random.uniform([batch_size], minval=min_angle, maxval=max_angle)
 
-    classes = labels[..., 0]
-    boxes = labels[..., 1:]
-
     shear_matrix = get_shear_matrix(angles, axis=axis)
-    
-    sheared_images = transform_images(
-                        images,
-                        shear_matrix,
-                        fill_mode=fill_mode,
-                        fill_value=fill_value,
-                        interpolation=interpolation)
- 
-    sheared_boxes = _transform_boxes(
-                        boxes,
-                        shear_matrix,
-                        image_width,
-                        image_height,
-                        scale=0.1)
-                        
-     # Apply the change rate to images and labels
-    images_aug, boxes_aug = objdet_apply_change_rate(
-            images, boxes, sheared_images, sheared_boxes, change_rate=change_rate)
-    classes = tf.expand_dims(labels[..., 0], axis=-1)
-    labels_aug = tf.concat([classes, boxes_aug], axis=-1)
 
-    return images_aug, labels_aug
+    return _apply_pose_transform(images, labels, shear_matrix, fill_mode, interpolation, fill_value, change_rate)
 
 
 #------------------------- Random zoom -------------------------
 
-def objdet_random_zoom(
+def pose_random_zoom(
             images, labels, width_factor=None, height_factor=None,
             fill_mode='reflect', interpolation='bilinear', fill_value=0.0,
             change_rate=1.0):
     """
     This function randomly zooms input images and the bounding boxes
-    in the associated groundtruth labels.
+    and keypoints in the associated groundtruth labels.
 
     If `width_factor` and `height_factor` are both set, the images are zoomed
     in or out on each axis independently, which may result in noticeable distortion.
@@ -729,12 +761,12 @@ def objdet_random_zoom(
     Arguments:
         images:
             Input RGB or grayscale images with shape
-            Shape: [batch_size, width, height, channels] 
+            Shape: [batch_size, height, width, channels] 
         labels:
             Groundtruth labels associated to the images in 
-            (class, x1, y1, x2, y2) format. Bounding box coordinates
-            must be absolute, opposite corners coordinates.
-            Shape: [batch_size, num_labels, 5]
+            ([class, x_center, y_center, w, h]+3*keypoints) format, with
+            normalized coordinates.
+            Shape: [batch_size, num_labels, 5+3*keypoints]
         width_factor:
             A float or a tuple of 2 floats, specifies the range of values horizontal
             zoom factors are sampled from (one per image). If a scalar value v is used,
@@ -803,11 +835,8 @@ def objdet_random_zoom(
 
     images_shape = tf.shape(images)
     batch_size = images_shape[0]
-    image_width = images_shape[1]
-    image_height = images_shape[2]
-
-    classes = labels[..., 0]
-    boxes = labels[..., 1:]
+    img_height = tf.cast(images_shape[1], tf.float32)
+    img_width = tf.cast(images_shape[2], tf.float32)
 
     height_zoom = tf.random.uniform(
             [batch_size, 1], minval=1. + height_lower, maxval=1. + height_upper, dtype=tf.float32)
@@ -816,25 +845,6 @@ def objdet_random_zoom(
             
     zooms = tf.cast(tf.concat([width_zoom, height_zoom], axis=1), dtype=tf.float32)
       
-    zoom_matrix = get_zoom_matrix(zooms, image_width, image_height)
-    
-    zoomed_images = transform_images(
-                images,
-                zoom_matrix,
-                fill_mode=fill_mode,
-                fill_value=fill_value,
-                interpolation=interpolation)
+    zoom_matrix = get_zoom_matrix(zooms, img_width, img_height)
 
-    zoomed_boxes = _transform_boxes(
-                boxes,
-                zoom_matrix,
-                image_width,
-                image_height)
-    
-    # Apply the change rate to images and labels
-    images_aug, boxes_aug = objdet_apply_change_rate(
-            images, boxes, zoomed_images, zoomed_boxes, change_rate=change_rate)
-    classes = tf.expand_dims(labels[..., 0], axis=-1)
-    labels_aug = tf.concat([classes, boxes_aug], axis=-1)
-
-    return images_aug, labels_aug
+    return _apply_pose_transform(images, labels, zoom_matrix, fill_mode, interpolation, fill_value, change_rate)

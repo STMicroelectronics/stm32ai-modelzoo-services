@@ -1,0 +1,47 @@
+general:
+  project_name: time_series_regression
+  logs_dir: logs
+  saved_models_dir: saved_models
+  display_figures: True
+  global_seed: 123
+  gpu_memory_limit: 4
+  deterministic_ops: True
+
+model:
+  model_name: inceptiontime
+  input_shape: [1, 50, 32]
+  model_precision: w8a16_ptq_qmn
+
+operation_mode: evaluation
+
+dataset:
+  dataset_name: electric_motor_temperature
+  training_path: datasets/ElectricMotorTemperature/single/training_data.npz
+  test_path:     datasets/ElectricMotorTemperature/single/prediction_data.npz
+
+preprocessing:
+  apply_fft: false
+  standardization: true
+  # window_length: null          # must match the training config if windowing was used
+  # overlap: 0.0                  # must match the training config
+  # target_aggregation: last      # mean | min | max | last  (last = value at the final window timestep, for online estimation)
+
+evaluation:
+  profile: default     # minimal / default / allmems--O3 / allmems--auto / internal-memories-only--default
+  input_type: int16      # int8 / uint8 / float32 (int16 falls back to no dtype flag, uses model's native type)
+  output_type: int16  # int8 / uint8 / float32 (int16 falls back to no dtype flag, uses model's native type)
+  input_chpos: chfirst  # chlast / chfirst
+  output_chpos: chfirst # chlast / chfirst
+  target: stedgeai_host   # host, stedgeai_host, stedgeai_n6
+  batch_size: 10        # number of self-generated random samples used by `stedgeai validate`
+
+tools:
+  stedgeai:
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

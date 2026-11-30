@@ -164,3 +164,11 @@ class STFTTCNN(nn.Module):
         tcn_out = self.tcn(input)
         out = self.activation(tcn_out)
         return out
+    
+
+def get_stfttcnn(**kwargs):
+    model = STFTTCNN(
+        **kwargs,
+    )
+    return model
+

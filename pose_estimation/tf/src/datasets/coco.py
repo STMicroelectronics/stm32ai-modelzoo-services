@@ -15,24 +15,37 @@ import numpy as np
 import tensorflow as tf
 from typing import Tuple, List
 
-def _parse_labels(label_path : str):
+def _parse_labels(label_path : str, nb_keypoints : int = None):
     """
     Parsing of the labels files
     Args:
-        label_path (str): Path of the label file.
+        label_path (str): Path of the label file ("None" if the image has no label file).
+        nb_keypoints (int): Number of keypoints of the dataset. If given, the labels must have
+                            5+3*nb_keypoints values per pose. If not, the labels are not checked
+                            and 17 keypoints are used for the images without label file.
 
     Returns:
         ground_truths (np.array) : shape (ground_truths, 5+3*keypoints) ground truths present in the label file
     """
+    label_width = 5 + 3 * (nb_keypoints if nb_keypoints else 17)
     if label_path == "None":
-        ground_truths = np.array([17*3*[0.]],np.float32) # TODO: Modify this section to have the correct number of keypoints
-    else:
-        file = open(label_path)
-        txt = file.read().split("\n")
-        txt = [x.split(" ") for x in txt]
-        if len(txt[-1])==1:txt=txt[:-1]
-        ground_truths = np.array([[float(j) for j in i] for i in txt],np.float32)
-    return ground_truths
+        return np.zeros((1, label_width), np.float32)
+
+    with open(label_path) as file:
+        rows = [x.split() for x in file.read().split("\n") if x.strip()]
+    if len(rows) == 0:
+        # label file without any pose
+        return np.zeros((1, label_width), np.float32)
+
+    widths = set(len(r) for r in rows)
+    if nb_keypoints and widths != {label_width}:
+        raise ValueError(f"\nLabel file {label_path} has {sorted(widths)} values per line but {label_width} are expected "
+                         f"(class, x, y, w, h + x, y, visibility for each of the {nb_keypoints} keypoints).\n"
+                         "Please check `dataset.keypoints` and your dataset.")
+    if len(widths) != 1:
+        raise ValueError(f"\nLabel file {label_path} has lines with different numbers of values: {sorted(widths)}.")
+
+    return np.array([[float(j) for j in r] for r in rows], np.float32)
 
 def _normalize_labels(label, n : int, l : int):
     """
@@ -50,7 +63,7 @@ def _normalize_labels(label, n : int, l : int):
     normalized_label = np.concatenate([label,miss])
     return normalized_label
 
-def _get_path_dataset(path : str, seed : int, shuffle : bool = True) -> tf.data.Dataset:
+def _get_path_dataset(path : str, seed : int, shuffle : bool = True, nb_keypoints : int = None, with_labels : bool = True) -> tf.data.Dataset:
     """
     Creates a tf.data.Dataset from a dataset root directory path.
     The dataset has the following directory structure (checked in parse_config.py):
@@ -61,22 +74,44 @@ def _get_path_dataset(path : str, seed : int, shuffle : bool = True) -> tf.data.
             image_2.jpg
             image_2.txt
 
+    Each image is associated to the label file with the same name. Images without label file
+    get an empty label (all zeros).
+
     Args:
         path (str): Path of the dataset folder.
         seed (int): seed when performing shuffle.
         shuffle (bool): Shuffle the dataset.
+        nb_keypoints (int): Number of keypoints of the dataset. If None, it is deduced from the first label file.
+        with_labels (bool): If False, the label files are not read (e.g. prediction).
 
     Returns:
         dataset(tf.data.Dataset) -> dataset with a tuple (path, label) of each sample. 
     """
 
-    paths_imgs = sorted([os.path.join(path,file) for file in os.listdir(path) if (file.endswith((".jpg",".jpeg",".JPG",".JPEG",".png",".bmp",".gif")))])
-    paths_labels = sorted([os.path.join(path,file) for file in os.listdir(path) if file.endswith(".txt")])
+    files = sorted(os.listdir(path))
+    paths_imgs = [os.path.join(path,file) for file in files if (file.endswith((".jpg",".jpeg",".JPG",".JPEG",".png",".bmp",".gif")))]
+    if len(paths_imgs) == 0:
+        raise ValueError(f"\nNo image found in {path}. Please check the dataset paths of your configuration file.")
 
-    if len(paths_imgs) != len(paths_labels):
+    if with_labels:
+        labels_per_name = {os.path.splitext(file)[0]: os.path.join(path,file) for file in files if file.endswith(".txt")}
+        paths_labels = [labels_per_name.get(os.path.splitext(os.path.basename(p))[0], "None") for p in paths_imgs]
+        nb_missing = paths_labels.count("None")
+        if 0 < nb_missing < len(paths_labels):
+            print(f"[WARNING] : {nb_missing} images of {path} have no label file, they are considered as images without pose.")
+    else:
         paths_labels = ["None"]*len(paths_imgs)
 
-    paths_labels = list(map(_parse_labels,paths_labels))
+    if nb_keypoints is None:
+        # Deduce the number of keypoints from the first label file
+        first_label = next((p for p in paths_labels if p != "None"), None)
+        if first_label is not None:
+            label_width = _parse_labels(first_label)[0].shape[0]
+            if (label_width - 5) % 3 != 0 or label_width < 8:
+                raise ValueError(f"\nLabel file {first_label} has {label_width} values per line, expected 5+3*keypoints.")
+            nb_keypoints = (label_width - 5) // 3
+
+    paths_labels = [_parse_labels(p, nb_keypoints) for p in paths_labels]
 
     len_max = max([len(p) for p in paths_labels])
     len_label = len(paths_labels[0][0])
@@ -291,7 +326,8 @@ def _get_train_val_ds(training_path: str,
                       shuffle: bool = True,
                       to_cache: bool = False,
                       scale: float = None,
-                      offset: int = None) -> Tuple[tf.data.Dataset, tf.data.Dataset]:
+                      offset: int = None,
+                      nb_keypoints: int = None) -> Tuple[tf.data.Dataset, tf.data.Dataset]:
     """
     Loads the images under a given dataset root directory and returns training 
     and validation tf.Data.datasets.
@@ -314,6 +350,7 @@ def _get_train_val_ds(training_path: str,
         seed (int): Seed to use for shuffling the data.
         shuffle (bool): Whether or not to shuffle the data.
         to_cache (bool): Whether or not to cache the datasets.
+        nb_keypoints (int): Number of keypoints of the dataset (labels have 5+3*nb_keypoints values).
 
     Returns:
         Tuple[tf.data.Dataset, tf.data.Dataset]: Training and validation datasets.
@@ -344,7 +381,7 @@ def _get_train_val_ds(training_path: str,
                                scale,
                                offset)
 
-    dataset = _get_path_dataset(training_path, seed=seed)
+    dataset = _get_path_dataset(training_path, seed=seed, nb_keypoints=nb_keypoints)
 
     train_size = int(len(dataset)*(1-validation_split))
     train_ds = dataset.take(train_size)
@@ -380,7 +417,8 @@ def _get_ds(data_path: str = None,
            drop_remainder: bool = False,
            to_cache: bool = False,
            scale: float = None,
-           offset: int = None) -> tf.data.Dataset:
+           offset: int = None,
+           nb_keypoints: int = None) -> tf.data.Dataset:
     """
     Loads the images from the given dataset root directory and returns a tf.data.Dataset.
     The dataset has the following directory structure (checked in parse_config.py):
@@ -402,6 +440,7 @@ def _get_ds(data_path: str = None,
         shuffle (bool): Whether or not to shuffle the data.
         drop_remainder (bool): Whether or not to drop the last batch if not full.
         to_cache (bool): Whether or not to cache the dataset.
+        nb_keypoints (int): Number of keypoints of the dataset (labels have 5+3*nb_keypoints values).
 
     Returns:
         tf.data.Dataset: Dataset containing the images.
@@ -424,7 +463,7 @@ def _get_ds(data_path: str = None,
                          scale,
                          offset)
 
-    dataset = _get_path_dataset(data_path, seed=seed)
+    dataset = _get_path_dataset(data_path, seed=seed, nb_keypoints=nb_keypoints)
 
     if shuffle:
         dataset = dataset.shuffle(len(dataset), reshuffle_each_iteration=True, seed=seed)
@@ -464,7 +503,7 @@ def _get_pred_ds(prediction_path: str = None,
                          scale,
                          offset)
 
-    dataset = _get_path_dataset(prediction_path, seed=seed)
+    dataset = _get_path_dataset(prediction_path, seed=seed, with_labels=False)
     
     dataset = dataset.map(lambda *data : _pred_preprocess_function(*data, *preprocess_params))
     dataset = dataset.batch(1)
@@ -489,6 +528,7 @@ def load_coco(training_path: str = None,
               interpolation: str = None,
               scale: float = None,
               offset: int = None,
+              nb_keypoints: int = None,
               ) -> Tuple[tf.data.Dataset, tf.data.Dataset, tf.data.Dataset, tf.data.Dataset, tf.data.Dataset]:
     """
     Loads the images from the given dataset root directories and returns training,
@@ -515,6 +555,8 @@ def load_coco(training_path: str = None,
         color_mode (str): Color mode to use for the images.
         batch_size (int): Batch size to use for the datasets.
         seed (int): Seed to use for shuffling the data.
+        nb_keypoints (int): Number of keypoints of the dataset (labels have 5+3*nb_keypoints values).
+            If None, it is deduced from the label files.
 
     Returns:
         Tuple[tf.data.Dataset, tf.data.Dataset, tf.data.Dataset]: Training, validation, and test datasets.
@@ -526,6 +568,7 @@ def load_coco(training_path: str = None,
         # training set in two to create one.
         train_ds, val_ds = _get_train_val_ds(
             training_path,
+            nb_keypoints=nb_keypoints,
             image_size=image_size,
             train_image_size=train_image_size,
             interpolation=interpolation,
@@ -540,6 +583,7 @@ def load_coco(training_path: str = None,
     elif training_path and validation_path:
         train_ds = _get_ds(
             training_path,
+            nb_keypoints=nb_keypoints,
             image_size=train_image_size,
             interpolation=interpolation,
             aspect_ratio=aspect_ratio,
@@ -553,6 +597,7 @@ def load_coco(training_path: str = None,
 
         val_ds = _get_ds(
             validation_path,
+            nb_keypoints=nb_keypoints,
             image_size=image_size,
             interpolation=interpolation,
             aspect_ratio=aspect_ratio,
@@ -566,6 +611,7 @@ def load_coco(training_path: str = None,
         train_ds = None
         val_ds = _get_ds(
             validation_path,
+            nb_keypoints=nb_keypoints,
             image_size=image_size,
             interpolation=interpolation,
             aspect_ratio=aspect_ratio,
@@ -583,6 +629,7 @@ def load_coco(training_path: str = None,
     if quantization_path:
         quantization_ds = _get_ds(
             quantization_path,
+            nb_keypoints=nb_keypoints,
             image_size=image_size,
             interpolation=interpolation,
             aspect_ratio=aspect_ratio,
@@ -598,6 +645,7 @@ def load_coco(training_path: str = None,
     elif train_ds is not None: 
         quantization_ds = _get_ds(
             training_path,
+            nb_keypoints=nb_keypoints,
             image_size=image_size,
             interpolation=interpolation,
             aspect_ratio=aspect_ratio,
@@ -617,6 +665,7 @@ def load_coco(training_path: str = None,
     if test_path:
         test_ds = _get_ds(
             test_path,
+            nb_keypoints=nb_keypoints,
             image_size=image_size,
             interpolation=interpolation,
             aspect_ratio=aspect_ratio,

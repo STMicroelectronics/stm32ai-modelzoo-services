@@ -18,7 +18,7 @@ import numpy as np
 import tensorflow as tf
 
 from common.utils import aspect_ratio_dict, color_mode_n6_dict
-from .connections import skeleton_connections_dict
+from .keypoints_schema import get_skeleton_connections, describe_known_skeletons
 
 
 def gen_h_user_file_n6(config: DictConfig = None, quantized_model_path: str = None) -> None:
@@ -139,12 +139,10 @@ def gen_h_user_file_n6(config: DictConfig = None, quantized_model_path: str = No
         else:
             raise ValueError("model_type not supported")
 
-        try:
-            skeleton_connections = skeleton_connections_dict[class_name][nb_kpt]
-        except:
-            print('Skeleton for the class [{}] & number of keypoints [{}] is unknown -> use [hand] & [21] or [person] & ([17] or [13])'.format(class_name,nb_kpt))
-            print('You can add your own in the utils/connections.py file')
-            skeleton_connections = None
+        skeleton_connections = get_skeleton_connections(class_name, int(nb_kpt), getattr(config.dataset, 'skeleton_connections', None))
+        if skeleton_connections is None:
+            print('Skeleton for the class [{}] & number of keypoints [{}] is unknown -> known skeletons: {}'.format(class_name, nb_kpt, describe_known_skeletons()))
+            print('You can set `skeleton_connections` in the dataset section of your configuration file or add your own in the utils/connections.py file')
 
         if skeleton_connections:
             f.write("#define USE_BINDINGS\n")

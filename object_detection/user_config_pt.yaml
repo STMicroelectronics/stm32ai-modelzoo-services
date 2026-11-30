@@ -1,10 +1,10 @@
-operation_mode: chain_tqe
-
 # ---------------- General Configuration ---------------- #
 general:  
   saved_models_dir: 'st_yolodv2milli_actrelu_pt' # sub-dir, concat with output_dir
   logger: 'tensorboard'
   global_seed: 42
+
+operation_mode: chain_tqe
 
 # ---------------- Model Configuration ---------------- #
 model:
@@ -14,7 +14,7 @@ model:
   # ['st_yolodv2milli_actrelu_pt', 'st_yolodv2tiny_actrelu_pt']
   model_name: st_yolodv2milli_actrelu_pt 
   pretrained: True
-  pretrained_dataset: coco # this yaml is for coco style annotation only 
+  pretrained_dataset_name: coco # this yaml is for coco style annotation only 
   input_shape: [3, 640, 640]  # (channel, height, width)
   pretrained_input_shape : [3, 640, 640]
   num_classes: 80 # Detect classes number of model
@@ -54,7 +54,7 @@ training:
   trainer_name : 'yolod' # ['yolod' trainer supported only]
   batch_size: 64
   warmup_epochs: 1 # epoch number used for warmup
-  epochs: 300 # max training epoch
+  epochs: 16 # max training epoch
   scheduler: "yoloxwarmcos"  # Name of LRScheduler
   no_aug_epochs: 15 # Last #epoch to close augmentation like mosaic
   ema: True  # Apply EMA during training
@@ -71,6 +71,7 @@ training:
   resume_training_from: '' # 
   start_epoch: 0
   fp16: True
+
 # ---------------- preprocessing Configuration ---------------- #
 preprocessing: 
   rescaling:
@@ -100,8 +101,8 @@ quantization:
   export_dir: quantized_models
 
 mlflow:
-  uri: ./pt/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

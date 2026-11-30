@@ -7,13 +7,16 @@ general:
   display_figures: True 
   batch_size: 16 # This is used to batch the eval dataset
 
-
 operation_mode: evaluation #chain_tqeb
 #choices=['training' , 'evaluation', 'prediction', 'deployment', 'quantization', 'benchmarking',
 #        'chain_tqeb','chain_tqe',' chain_eqe','chain_qb','chain_eqeb','chain_qd ']
+
 model: 
-  model_path:  ../../stm32ai-modelzoo/audio_event_detection/yamnet/ST_pretrainedmodel_public_dataset/esc10/yamnet_e256_64x96_tl/yamnet_e256_64x96_tl.keras
-    # Change this path to the model you wish to use
+  model_name: yamnet_e256
+  input_shape: (64, 96, 1)
+  pretrained: True
+  model_precision: float32
+
 dataset:
   dataset_name: esc10
   class_names: ['dog', 'chainsaw', 'crackling_fire', 'helicopter', 'rain', 'crying_baby', 'clock_tick', 'sneezing', 'rooster', 'sea_waves']
@@ -22,7 +25,6 @@ dataset:
   test_audio_path: ./datasets/ESC-50/audio 
   test_csv_path: ./datasets/ESC-50/meta/esc50.csv 
 
-  multi_label: False 
   use_garbage_class: False 
   n_samples_per_garbage_class: 2
   expand_last_dim: True
@@ -56,13 +58,10 @@ feature_extraction:
   norm: None
   htk : True
   to_db : False
-  include_last_patch: False
-
-
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

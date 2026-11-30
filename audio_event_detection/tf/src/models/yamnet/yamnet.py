@@ -35,7 +35,8 @@ def _check_parameters(embedding_size: int,
     "n_mels parameter must be 64 for Yamnet models \n" \
     ", current value is {}".format(n_mels)
 
-def _get_transfer_learning_model(num_classes: int = None,
+def _get_transfer_learning_model(input_shape: tuple = None,
+                                num_classes: int = None,
                                 embedding_size: int = None,
                                 fine_tune: bool = False,
                                 use_garbage_class: bool = False,
@@ -47,6 +48,7 @@ def _get_transfer_learning_model(num_classes: int = None,
     Loads a Yamnet backbone, adds a classification head, and returns a Yamnet model.
     Inputs
     ------
+    input_shape : tuple, input shape of the model. Should be in format (n_mels, patch_length, 1)
     num_classes : int, number of neurons of the classification head
     embedding_size : int. Must be either 256, 512 or 1024. Size of the Yamnet output embeddings
         which are fed to the classification head.
@@ -74,7 +76,8 @@ def _get_transfer_learning_model(num_classes: int = None,
     # This is because the backbone expects (96, 64, 1) input
     # But the model zoo outputs patches in the (n_mels, n_frames) format
     # Which here is (64, 96, 1)
-    inp = layers.Input(shape=(64, 96, 1))
+#    inp = layers.Input(shape=(64, 96, 1))
+    inp = layers.Input(shape=input_shape)
     x = layers.Permute((2, 1, 3))(inp)
     out = yamnet_backbone(x)
     permuted_backbone = tf.keras.models.Model(inputs=inp, outputs=out)
@@ -100,7 +103,8 @@ def _get_transfer_learning_model(num_classes: int = None,
                          
     return yamnet
 
-def get_yamnet(num_classes: int = None,
+def get_yamnet(input_shape: tuple = None,
+              num_classes: int = None,
               embedding_size: int = None,
               fine_tune: bool = False,
               use_garbage_class: bool = False,
@@ -114,6 +118,7 @@ def get_yamnet(num_classes: int = None,
     ''' Loads a Yamnet model and performs basic sanity checks on input parameters.
     Inputs
     ------
+    input_shape : tuple, input shape of the model. Should be in format (n_mels, patch_length, 1).
     num_classes : int, number of neurons of the classification head
     embedding_size : int. Must be either 256, 512 or 1024. Size of the Yamnet output embeddings
         which are fed to the classification head.
@@ -140,7 +145,8 @@ def get_yamnet(num_classes: int = None,
     _check_parameters(embedding_size, patch_length, n_mels)
 
     if pretrained:
-        yamnet = _get_transfer_learning_model(num_classes=num_classes,
+        yamnet = _get_transfer_learning_model(input_shape=input_shape,
+                                             num_classes=num_classes,
                                              embedding_size=embedding_size,
                                              fine_tune=fine_tune,
                                              use_garbage_class=use_garbage_class,

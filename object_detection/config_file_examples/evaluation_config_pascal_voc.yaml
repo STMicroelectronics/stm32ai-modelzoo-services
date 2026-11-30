@@ -1,12 +1,16 @@
 operation_mode: evaluation
 
 model:
-   model_path: ../../stm32ai-modelzoo/object_detection/yolov2t/ST_pretrainedmodel_public_dataset/coco_2017_person/yolov2t_192/yolov2t_192.keras
-   model_type: yolov2t
-   
+  model_type: yolov2t
+  model_name: yolov2t
+  input_shape: (192,192,3)
+  model_precision : float32
+  pretrained_dataset_name: coco_person
+
 dataset:
-  format: pascal_voc
-  dataset_name: pascal_voc
+  format: voc
+  dataset_name: voc
+  dataset_subsetname: person
   class_names: [person]
   exclude_unlabeled: true
   download_data: false
@@ -33,8 +37,8 @@ tools:
       path_to_stedgeai: C:/ST/STEdgeAI/2.2/Utilities/windows/stedgeai.exe
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

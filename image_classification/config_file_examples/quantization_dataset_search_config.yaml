@@ -1,0 +1,54 @@
+general:
+  project_name: "quantization_dataset_search"
+  logs_dir: logs
+  saved_models_dir: saved_models
+  display_figures: false
+  global_seed: 123
+  gpu_memory_limit: 24
+
+
+operation_mode: quantization
+
+model : 
+  model_name: fdmobilenet_a025
+  input_shape: (128, 128, 3)
+
+dataset:
+  dataset_name: food101
+  classes_file_path: ./datasets/labels_food101.txt
+  test_path: /local/datasets/ic_food101_official/test
+  quantization_path: /local/datasets/ic_food101_official/quant
+  quantization_split: null
+  check_image_files: false
+  seed: 2
+
+preprocessing:
+   rescaling:
+      scale: 1/255
+      offset: 0
+   resizing:
+      aspect_ratio: fit
+      interpolation: nearest
+   color_mode: rgb
+
+
+quantization:
+  operating_mode: calib_dataset_search
+  quantizer: Onnx_quantizer
+  quantization_type: PTQ
+  target_opset: 21
+  granularity: per_channel
+  export_dir: quantized_models
+  onnx_quant_parameters:
+    weightType: Int8
+    activType: Int8
+  calib_dataset_search_parameters:
+    flex_parameters: True
+    created_dataset_path: Datasearch_experiments/_ADV_TEST_flex/
+
+mlflow:
+   uri: ./experiments_outputs/mlruns
+
+hydra:
+   run:
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

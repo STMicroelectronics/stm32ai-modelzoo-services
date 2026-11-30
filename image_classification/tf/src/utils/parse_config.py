@@ -15,7 +15,7 @@ from common.utils import aspect_ratio_dict, check_attributes, postprocess_config
                       parse_tools_section, parse_benchmarking_section, parse_mlflow_section, parse_quantization_section, \
                       parse_general_section, parse_top_level, parse_training_section, parse_prediction_section, parse_model_section, \
                       parse_deployment_section, check_hardware_type, parse_evaluation_section, get_class_names_from_file, \
-                      check_model_file_extension
+                      set_full_dataset_name
 from omegaconf import OmegaConf, DictConfig
 from munch import DefaultMunch
 import tensorflow as tf
@@ -129,10 +129,10 @@ def parse_dataset_section(cfg: DictConfig, mode: str = None, mode_groups: DictCo
     Returns:            
         None
     """
-    legal_tf = ["dataset_name", "class_names", "classes_file_path", "training_path", "validation_path", "validation_split", 
+    legal_tf = ["dataset_name", "dataset_subsetname", "class_names", "classes_file_path", "training_path", "validation_path", "validation_split", 
                 "test_path", "quantization_path", "quantization_split", "prediction_path", "check_image_files", "seed",
                 "num_classes","data_dir","data_download"]
-    legal_pt = ["dataset_name", "data_dir", "num_classes", "train_split", "val_split", "test_split", "data_download",
+    legal_pt = ["dataset_name", "dataset_subsetname", "data_dir", "num_classes", "train_split", "val_split", "test_split", "data_download",
                   "workers", "worker_seeding", "pin_mem", "no_prefetcher", "use_multi_epochs_loader"]
     legal = legal_tf + legal_pt
     required = []
@@ -379,14 +379,14 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
                          "chain_qb", "chain_eqeb", "chain_qd"],
         "benchmarking": ["benchmarking", "chain_tqeb", "chain_qb", "chain_eqeb"],
         "deployment": ["deployment", "chain_qd"],
-        "compression": []
+        "compression": ["compression"]
     })
 
     mode_choices = ["training", "evaluation", "prediction", "deployment", "quantization", "benchmarking", "chain_tqeb",
-                    "chain_tqe", "chain_eqe", "chain_qb", "chain_eqeb", "chain_qd"]
+                    "chain_tqe", "chain_eqe", "chain_qb", "chain_eqeb", "chain_qd", "compression"]
     legal = ["general", "operation_mode", "model", "dataset", "preprocessing", "data_augmentation", "custom_data_augmentation",
              "training", "quantization", "quantization_parameters", "quantization_extra_options", "mixed_quantization_algo",
-             "evaluation", "prediction", "tools", "benchmarking", "deployment", "mlflow", "hydra", "use_case", "output_dir"]
+             "evaluation", "prediction", "tools", "benchmarking", "deployment", "mlflow", "hydra", "use_case", "output_dir", "compression"]
 
     cfg.use_case = "image_classification"
     parse_top_level(cfg,
@@ -397,8 +397,18 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
 
     # Model section parsing
     if cfg.model:
-        legal=["framework", "model_path", "model_name", "input_shape", "pretrained", "model_type", "pretrained_dataset"]
+        legal=["framework", "model_path", "model_name", "input_shape", "pretrained", "model_type", "pretrained_dataset_name", "model_precision"]
         parse_model_section(cfg.model, cfg.operation_mode, mode_groups, legal=legal, required=[])
+        mode = cfg.operation_mode
+        model_precision = getattr(cfg.model, "model_precision", None)
+        if mode in (mode_groups.training + mode_groups.quantization + mode_groups.compression):
+            if str(model_precision).lower() != "float32":
+                cfg.model.model_precision = "float32"
+        else:
+            if model_precision is None:
+                cfg.model.model_precision = "w8a8_ptq"
+        set_full_dataset_name(cfg)
+
         
     # General section parsing
     if not cfg.general:
@@ -434,12 +444,12 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     parse_preprocessing_section(cfg.preprocessing, mode=cfg.operation_mode)
 
     # Training section parsing
-    if cfg.operation_mode in mode_groups.training:
+    if cfg.operation_mode in (mode_groups.training + mode_groups.compression):
         if cfg.data_augmentation or cfg.custom_data_augmentation:
             parse_data_augmentation_section(cfg, config_dict)
         if cfg.model.framework == "tf":
             legal = ["batch_size", "resume_training","epochs", "optimizer", "dropout", "frozen_layers",
-                 "callbacks", "dryrun", 'trainer_name']
+                 "callbacks", "dryrun", 'trainer_name', "start_epoch"]
         elif cfg.model.framework == "torch":
             legal = ["epochs", "batch_size", "validation_batch_size", "optimizer",
                      "lr_scheduler", "bn_momentum", "bn_eps", "sync_bn", "dist_bn",
@@ -456,11 +466,30 @@ def get_config(config_data: DictConfig) -> DefaultMunch:
     if cfg.operation_mode in mode_groups.quantization:
         legal = ["quantizer", "quantization_type", "quantization_input_type", "quantization_output_type",
                  "export_dir", "granularity", "target_opset", "optimize", "operating_mode",
-                 "onnx_quant_parameters", "onnx_extra_options", "iterative_quant_parameters"]
+                 "onnx_quant_parameters", "onnx_extra_options", "iterative_quant_parameters", "calib_dataset_search_parameters"]
+
         parse_quantization_section(cfg.quantization,
                                    legal=legal)
+        if cfg.quantization.operating_mode == "calib_dataset_search":
+          search_params = cfg.quantization.calib_dataset_search_parameters
+          if search_params is None or \
+            search_params.created_dataset_path is None or \
+            search_params.flex_parameters is None:
+              raise ValueError(
+                  "cfg.quantization.operating_mode is 'calib_dataset_search' but "
+                  "'calib_dataset_search_parameters' is missing from the config. "
+                  "Please add a 'quantization.calib_dataset_search_parameters' section "
+                  "with 'created_dataset_path' and 'flex_parameters' to your yaml file."
+              )
 
+                                   
     # Evaluation section parsing
+    # in case operation_mode is 'quantization' and quantization operating_mode is 'full_auto', evaluation section is needed
+    if cfg.operation_mode == "quantization" and cfg.quantization:
+        extended_evaluation_group = True if 'full_auto' in cfg.quantization.operating_mode or 'calib_dataset_search' in cfg.quantization.operating_mode else False
+    else: extended_evaluation_group = False  
+
+
     if cfg.operation_mode in mode_groups.evaluation:
         if not "evaluation" in cfg:
             cfg.evaluation = DefaultMunch.fromDict({})

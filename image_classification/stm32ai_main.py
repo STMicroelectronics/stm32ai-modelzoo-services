@@ -7,6 +7,7 @@
 #  * If no LICENSE file comes with this software, it is provided AS-IS.
 #  *--------------------------------------------------------------------------------------------*/
 import os
+import shutil
 import sys
 from hydra.core.hydra_config import HydraConfig
 import hydra
@@ -20,21 +21,25 @@ os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 
 import tensorflow as tf
 import torch
-from torch import distributed as dist
+from torch import distributed as dist, mode
 from omegaconf import DictConfig
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import argparse
+import logging
+from typing import Optional
 from clearml import Task
 from clearml.backend_config.defs import get_active_config_file
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.dirname(SCRIPT_DIR))
-from api import get_model, get_dataloaders, get_trainer, get_quantizer, get_evaluator, get_predictor
+from api import get_model, get_dataloaders, get_trainer, get_quantizer, get_evaluator, get_predictor, get_compressor
 from common.utils import mlflow_ini, set_gpu_memory_limit, get_random_seed, display_figures, log_to_file
 from common.benchmarking import benchmark, cloud_connect
 from common.evaluation import gen_load_val
 from common.prediction import gen_load_val_predict
-from image_classification.tf.src.utils import get_config
+from common.quantization import quantization_dataset_search
+from image_classification.tf.src.utils import get_config 
 from image_classification.tf.src.deployment import deploy, deploy_mpu
 from common.onnx_utils.onnx_model_convertor import torch_model_export_static
 
@@ -59,7 +64,7 @@ def _process_mode(cfg: DictConfig = None) -> None:
 
     # Connect to STM32Cube.AI Developer Cloud if needed
     credentials = None
-    if cfg.tools and cfg.tools.stedgeai and cfg.tools.stedgeai.on_cloud:
+    if cfg.tools and cfg.tools.stedgeai and cfg.tools.stedgeai.on_cloud and cfg.operation_mode in ['benchmarking', 'chain_qb', 'chain_tqeb', 'chain_eqeb']:
         _, _, credentials = cloud_connect(stedgeai_core_version=cfg.tools.stedgeai.version)
 
     # Creates model
@@ -102,11 +107,30 @@ def _process_mode(cfg: DictConfig = None) -> None:
             deploy_mpu(cfg=cfg, model_path_to_deploy=model.model_path)
         else:
             deploy(cfg=cfg, model_path_to_deploy=model.model_path)
+            
     elif mode == 'quantization':
-        quantizer = get_quantizer(cfg=cfg, 
-                                  model=model, 
-                                  dataloaders=dataloaders)
-        quantized_model = quantizer.quantize()
+        if cfg.quantization.operating_mode == 'calib_dataset_search':
+            search_params = cfg.quantization.calib_dataset_search_parameters
+            print(f"[INFO] Starting calibration dataset search "
+                  f"output: {search_params.created_dataset_path}")
+    
+            quantization_dataset_search(cfg=cfg,
+                                 model=model,
+                                 dataloaders=dataloaders,
+                                 get_dataloaders=get_dataloaders,
+                                 get_quantizer=get_quantizer,
+                                 get_evaluator=get_evaluator,
+                                 flex=search_params.flex_parameters,
+                                 metric="Accuracy")
+                                 
+            print("[INFO] quantization dataset search complete")
+        else:
+            quantizer = get_quantizer(cfg=cfg,
+                                    model=model,
+                                    dataloaders=dataloaders)
+            quantized_model = quantizer.quantize()
+            print("[INFO] quantization complete")
+            
     elif mode == 'prediction':
         gen_load_val_predict(cfg=cfg, model=model)
         os.chdir(os.path.dirname(os.path.realpath(__file__)))
@@ -116,6 +140,9 @@ def _process_mode(cfg: DictConfig = None) -> None:
         predictor.predict()
     elif mode == 'benchmarking':
         benchmark(cfg=cfg, model_path_to_benchmark=model.model_path)
+    elif mode == 'compression':
+        compressor = get_compressor(cfg=cfg)
+        compressor.compress()
     elif mode == 'chain_tqe':
         trainer = get_trainer(cfg=cfg, 
                               model=model, 
@@ -328,6 +355,8 @@ def main(cfg: DictConfig) -> None:
         _tf_specific_initializations(cfg)
     elif cfg.model.framework == "torch":
         _torch_specific_initializations(cfg)
+        # for handling the gpu memory allocation during deeper dependencies in onnx evaluation
+        _tf_specific_initializations(cfg)
     else:
         raise ValueError(f"Invalid framework used: {cfg.model.framework}")
 

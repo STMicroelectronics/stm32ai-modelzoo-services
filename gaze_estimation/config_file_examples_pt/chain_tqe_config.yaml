@@ -1,0 +1,117 @@
+general:
+  project_name: gaze_estimation
+  saved_models_dir: saved_models
+  seed: 42
+  display_figures: false
+
+operation_mode: chain_tqe
+
+model:
+  framework: torch
+  model_name: st_resnetmicro_actrelu_pt
+  pretrained: true
+  pretrained_dataset_name: imagenet
+  model_path: null # Registered ImageNet backbone, or a matching local checkpoint.
+  input_shape: [3, 224, 224]
+
+dataset:
+  dataset_name: ethxgaze
+  data_dir: /local/data/mz_datasets/gaze_estimation/xgaze_224
+  train_split: train
+  val_split: val
+  test_split: test
+  reference_path: /local/data/mz_datasets/gaze_estimation/xgaze_224/ETH-XGaze
+  quantization_path: /local/data/mz_datasets/gaze_estimation/xgaze_224
+  quantization_split: 0.001
+  quantization_max_samples: 256
+  workers: 8
+  worker_seeding: all
+  pin_mem: true
+  use_multi_epochs_loader: false
+
+preprocessing:
+  rescaling: {scale: 1/255, offset: 0}
+  resizing:
+    interpolation: bilinear
+    aspect_ratio: fit
+  color_mode: rgb
+  normalization:
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+data_augmentation:
+  augmentation_mode: deployment
+  shared_hflip_probability: 0.5
+  degradation:
+    detector_input_size: 128
+    crop_from_detector_tensor_probability: 0.25
+    box_translation_fraction: 0.04
+    box_scale_fraction: 0.08
+    min_face_resolution: 96
+    max_face_resolution: 160
+    blur_probability: 0.20
+    blur_sigma_min: 0.10
+    blur_sigma_max: 0.90
+    brightness_fraction: 0.10
+    contrast_fraction: 0.10
+    gamma_min: 0.90
+    gamma_max: 1.12
+    noise_std_max: 0.010
+    jpeg_probability: 0.15
+    jpeg_quality_min: 70
+    jpeg_quality_max: 95
+
+training:
+  epochs: 30
+  batch_size: 64
+  validation_batch_size: 64
+  resume_training_from: null
+  optimizer:
+    opt: adamw
+    lr: 0.0001
+    weight_decay: 0.0001
+  lr_scheduler:
+    sched: cosine
+    T_max: 30
+    eta_min: 0.0
+  lambda_geo: 1.0
+  lambda_smooth: 0.1
+  smooth_beta: 0.1
+  grad_clip_norm: 1.0
+  early_stopping_patience: 8
+  freeze_bn_stats: false
+  amp: false
+  amp_impl: native
+  amp_dtype: float16
+  log_tb: false
+
+quantization:
+  quantizer: onnx_quantizer
+  quantization_type: PTQ
+  operating_mode: default
+  target_opset: 21
+  granularity: per_channel
+  export_dir: quantized_models
+  onnx_quant_parameters:
+    weightType: Int8
+    activType: Int8
+    calibrate_method: MinMax
+  onnx_extra_options:
+    WeightSymmetric: true
+    ActivationSymmetric: false
+    QuantizeBias: true
+
+evaluation:
+  target: host
+  input_type: float32
+  output_type: float32
+  input_chpos: chfirst
+  output_chpos: chlast
+  max_samples: null
+
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

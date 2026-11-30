@@ -1,12 +1,15 @@
-model:
-   model_path: # a per tensor quantized FastDepth model
-   model_type: fast_depth
-
 operation_mode: benchmarking
+
+model:
+   model_type: fast_depth
+   model_name: fastdepth
+   input_shape: [320, 320, 3]
+   model_precision: w8a8_ptq
+   pretrained_dataset_name: nyu_depthv2
 
 preprocessing:
    rescaling:
-      scale: 1/225
+      scale: 1/255
       offset: 0
    resizing:
       interpolation: bilinear
@@ -17,15 +20,15 @@ tools:
    stedgeai:
       optimization: balanced
       on_cloud: True
-      path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-   path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking:
    board: STM32MP257F-EV1
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

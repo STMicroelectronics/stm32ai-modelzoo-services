@@ -1,8 +1,11 @@
-model:
-   model_path: https://github.com/stm32-hotspot/ultralytics/raw/refs/heads/main/examples/YOLOv8-STEdgeAI/stedgeai_models/pose_estimation/yolov8n_256_quant_pc_uf_pose_coco-st.tflite
-   model_type: yolo_mpe
-
 operation_mode: deployment
+
+model:
+  model_type: yolo_mpe
+  model_name: yolov8n_pose
+  input_shape: (256, 256, 3)
+  pretrained_dataset_name: coco_person_17kpts
+  model_precision: w8a8_ptq
 
 dataset:
    class_names: [person]
@@ -24,8 +27,8 @@ tools:
    stedgeai:
       optimization: balanced
       on_cloud: False
-      path_to_stedgeai: C:/ST/STEdgeAI/4.0/Utilities/windows/stedgeai.exe
-   path_to_cubeIDE: C:/ST/STM32CubeIDE_1.17.0/STM32CubeIDE/stm32cubeide.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 deployment:
    c_project_path: ../application_code/pose_estimation/STM32N6/
@@ -36,8 +39,8 @@ deployment:
       board: STM32N6570-DK
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

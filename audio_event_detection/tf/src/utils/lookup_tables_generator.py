@@ -14,6 +14,7 @@ import os
 import sys
 from hydra.core.hydra_config import HydraConfig
 
+from .gen_h_file import is_h7p_target
 
 def generate_mel_LUTs(sr: int,
                       n_fft: int,
@@ -101,12 +102,28 @@ def _generate_hann_window_LUT(window, win_length):
 
     return hann_window
 
+def _lut_symbol_names(h7p: bool = False):
+    '''Returns the names of the mel filter LUT symbols expected by the C application.'''
+    if h7p:
+        return ("user_melFilterLut", "user_melFilterStartIndices", "user_melFilterStopIndices")
+    return ("user_melFiltersLut", "user_melFiltersStartIndices", "user_melFiltersStopIndices")
+
+def _lut_sizes(hannWin, melFilterLut, melFilterStartIndices, melFilterStopIndices, h7p: bool = False):
+    '''
+    Returns the array sizes (window, mel filter LUT, start indices, stop indices) to write in the C files.
+    The STM32H7P application sizes its tables with the macros of ai_model_config.h.
+    '''
+    if h7p:
+        return ("AI_SPECT_WIN_LEN", "AI_SPECT_MEL_FILT_LEN", "AI_SPECT_NMEL", "AI_SPECT_NMEL")
+    return (len(hannWin), len(melFilterLut), len(melFilterStartIndices), len(melFilterStopIndices))
+
 def _generate_LUTs_header_file(path,
                               melFilterLut,
                               melFilterStartIndices,
                               melFilterStopIndices,
                               hannWin,
-                              floatingPoint="default"):
+                              floatingPoint="default",
+                              h7p=False):
     '''
     Generates the header file for the look-up tables used in the Getting Started C application
     Writes directly to path/user_mel_tables.h
@@ -120,11 +137,15 @@ def _generate_LUTs_header_file(path,
     for non-zero parts of the sparse mel filter weight array
     hannWin : np.ndarray, array containing hanning window weights.
     floatingPoint : tells wether the floating point can be configured by app
+    h7p : set to True to use the symbol names expected by the STM32H7P application
 
     Outputs
     -------
     None
     '''
+    lut_name, start_name, stop_name = _lut_symbol_names(h7p)
+    win_size, lut_size, start_size, stop_size = _lut_sizes(hannWin, melFilterLut, melFilterStartIndices,
+                                                           melFilterStopIndices, h7p)
 
     # Write .h file
     with open(os.path.join(path, "user_mel_tables.h"), "wt") as f:
@@ -148,15 +169,17 @@ def _generate_LUTs_header_file(path,
         f.write('#ifndef _MEL_USER_TABLES_H\n')
         f.write('#define _MEL_USER_TABLES_H\n')
         f.write('#include "arm_math.h"\n')
+        if h7p:
+            f.write('#include "ai_model_config.h"\n')
         if floatingPoint =="default" :
-            f.write('extern const float32_t user_win[{}];\n'.format(len(hannWin)))
-            f.write('extern const float32_t user_melFiltersLut[{}];\n'.format(len(melFilterLut)))
+            f.write('extern const float32_t user_win[{}];\n'.format(win_size))
+            f.write('extern const float32_t {}[{}];\n'.format(lut_name, lut_size))
         else:
             f.write('#include "preproc_dpu.h"\n')
-            f.write('extern const PREPROC_FLOAT_T user_win[{}];\n'.format(len(hannWin)))
-            f.write('extern const PREPROC_FLOAT_T user_melFiltersLut[{}];\n'.format(len(melFilterLut)))
-        f.write('extern const uint32_t  user_melFiltersStartIndices[{}];\n'.format(len(melFilterStartIndices)))
-        f.write('extern const uint32_t  user_melFiltersStopIndices[{}];\n'.format(len(melFilterStopIndices)))
+            f.write('extern const PREPROC_FLOAT_T user_win[{}];\n'.format(win_size))
+            f.write('extern const PREPROC_FLOAT_T {}[{}];\n'.format(lut_name, lut_size))
+        f.write('extern const uint32_t  {}[{}];\n'.format(start_name, start_size))
+        f.write('extern const uint32_t  {}[{}];\n'.format(stop_name, stop_size))
         f.write('#endif /* _MEL_USER_TABLES_H */\n')
 
 def _generate_LUTs_c_file(path,
@@ -164,7 +187,8 @@ def _generate_LUTs_c_file(path,
                          melFilterStartIndices,
                          melFilterStopIndices,
                          hannWin,
-                         floatingPoint="default"):
+                         floatingPoint="default",
+                         h7p=False):
     '''
     Generates the C code file for the look-up tables used in the Getting Started C application
     Writes directly to path/user_mel_tables.c
@@ -178,11 +202,15 @@ def _generate_LUTs_c_file(path,
     for non-zero parts of the sparse mel filter weight array
     hannWin : np.ndarray, array containing hanning window weights.
     floatingPoint : tells wether the floating point can be configured by app
+    h7p : set to True to use the symbol names expected by the STM32H7P application
     
     Outputs
     -------
     None
     '''
+    lut_name, start_name, stop_name = _lut_symbol_names(h7p)
+    win_size, lut_size, start_size, stop_size = _lut_sizes(hannWin, melFilterLut, melFilterStartIndices,
+                                                           melFilterStopIndices, h7p)
     # path = os.path.join(HydraConfig.get().runtime.output_dir, "C_header/")
     # Convert LUTs to str to be able to write to file
     melFilterLut_str = np.array2string(melFilterLut,
@@ -232,18 +260,18 @@ def _generate_LUTs_c_file(path,
         f.write('\n')
         if floatingPoint =="default" :
             f.write('const float32_t user_win[{}] = {};\n'.format(
-                len(hannWin), hannWin_str))
-            f.write('const float32_t user_melFiltersLut[{}] = {};\n'.format(
-                len(melFilterLut), melFilterLut_str))
+                win_size, hannWin_str))
+            f.write('const float32_t {}[{}] = {};\n'.format(
+                lut_name, lut_size, melFilterLut_str))
         else:
             f.write('const PREPROC_FLOAT_T user_win[{}] = {};\n'.format(
-                len(hannWin), hannWin_str))
-            f.write('const PREPROC_FLOAT_T user_melFiltersLut[{}] = {};\n'.format(
-                len(melFilterLut), melFilterLut_str))
-        f.write('const uint32_t user_melFiltersStartIndices[{}] = {};\n'.format(
-                len(melFilterStartIndices), melFilterStartIndices_str))
-        f.write('const uint32_t user_melFiltersStopIndices[{}] = {};\n'.format(
-                len(melFilterStopIndices), melFilterStopIndices_str))
+                win_size, hannWin_str))
+            f.write('const PREPROC_FLOAT_T {}[{}] = {};\n'.format(
+                lut_name, lut_size, melFilterLut_str))
+        f.write('const uint32_t {}[{}] = {};\n'.format(
+                start_name, start_size, melFilterStartIndices_str))
+        f.write('const uint32_t {}[{}] = {};\n'.format(
+                stop_name, stop_size, melFilterStopIndices_str))
         f.write('\n')
 
 def generate_mel_LUT_files(config):
@@ -273,6 +301,7 @@ def generate_mel_LUT_files(config):
     hannWin = _generate_hann_window_LUT(window=config.feature_extraction.window,
                                        win_length=config.feature_extraction.window_length)
     print("[INFO] : Generating LUT header file")
+    h7p = is_h7p_target(config)
     if config.deployment.hardware_setup.serie == "STM32N6":
         _generate_LUTs_header_file(path,
                                 melFilterLut, 
@@ -285,7 +314,8 @@ def generate_mel_LUT_files(config):
                                 melFilterLut, 
                                 melFilterStartIndices,
                                 melFilterStopIndices,
-                                hannWin)
+                                hannWin,
+                                h7p=h7p)
     print("[INFO] : Done generating LUT header file")
     print("[INFO] : Generating LUT C file")
     if config.deployment.hardware_setup.serie == "STM32N6":
@@ -300,5 +330,6 @@ def generate_mel_LUT_files(config):
                             melFilterLut,
                             melFilterStartIndices,
                             melFilterStopIndices,
-                            hannWin)
+                            hannWin,
+                            h7p=h7p)
     print('[INFO] : Done generating LUT C file')

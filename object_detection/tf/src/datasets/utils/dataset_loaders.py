@@ -21,8 +21,21 @@ from omegaconf import DictConfig
 from torchvision.datasets.utils import download_and_extract_archive
 
 from object_detection.tf.src.utils import bbox_center_to_corners_coords, bbox_abs_to_normalized_coords
+from .dataset_samples import DatasetSamples, coco_ground_truth
+
+def _default_format_if_label_free(cfg: DictConfig):
+    # Prediction and quantization only read images, so the annotation format may be omitted.
+    if cfg.dataset.format:
+        return
+    operating_mode = getattr(cfg.quantization, "operating_mode", None) or ""
+    evaluates = operating_mode.startswith(("full_auto", "calib_dataset_search"))
+    if cfg.operation_mode in ("prediction", "quantization", "chain_qb", "chain_qd") and not evaluates:
+        cfg.dataset.format = "coco"
+
 
 def prepare_kwargs_for_dataloader(cfg: DictConfig):
+    _default_format_if_label_free(cfg)
+
     # Extract image size from the model
     input_shape = cfg.model.input_shape
     model_path = getattr(cfg.model, 'model_path', None)
@@ -71,10 +84,7 @@ def prepare_kwargs_for_dataloader(cfg: DictConfig):
     # Prepare kwargs
     batch_size = getattr(cfg.training, 'batch_size', 32) if hasattr(cfg, 'training') and cfg.training else 32
     dataloader_kwargs = {
-        'training_path': getattr(cfg.dataset, 'training_path', None),
-        'validation_path': getattr(cfg.dataset, 'validation_path', None),
         'quantization_path': getattr(cfg.dataset, 'quantization_path', None),
-        'test_path': getattr(cfg.dataset, 'test_path', None),
         'prediction_path': getattr(cfg.dataset, 'prediction_path', None),
         'validation_split': getattr(cfg.dataset, 'validation_split', None),
         'quantization_split': getattr(cfg.dataset, 'quantization_split', None),
@@ -102,7 +112,7 @@ def _check_detection_dataset_already_exists(data_root: str = './datasets/', data
     Supported dataset_name values:
       - 'coco'        : expects `coco/annotations` + image folders (train2017/val2017/...)
       - 'coco_person' : either a dedicated `coco_person` folder or coco annotations containing person files
-      - 'pascal_voc'  : Pascal VOC structure (VOCdevkit/*/Annotations + JPEGImages) or direct VOCxxxx folders
+      - 'voc'  : Pascal VOC structure (VOCdevkit/*/Annotations + JPEGImages) or direct VOCxxxx folders
 
     Returns True if dataset layout looks present, False otherwise.
     """
@@ -203,8 +213,8 @@ def download_dataset(data_root: str, dataset_name: str) -> str:
         # For 'coco person' the annotations already contain person info; we've downloaded val2017 + annotations
         return coco_root
 
-    elif dataset_name == 'pascal_voc':
-        if _check_detection_dataset_already_exists(data_root=data_root, dataset_name='pascal_voc'):
+    elif dataset_name == 'voc':
+        if _check_detection_dataset_already_exists(data_root=data_root, dataset_name='voc'):
             print('Pascal VOC files found! Using existing files!')
             # prefer VOCdevkit path if available
             vocdev = os.path.join(data_root, 'VOCdevkit')
@@ -222,48 +232,23 @@ def download_dataset(data_root: str, dataset_name: str) -> str:
         return os.path.join(data_root, 'VOCdevkit') if os.path.exists(os.path.join(data_root, 'VOCdevkit')) else data_root
 
     else:
-        raise TypeError("The chosen dataset is not supported for detection. Choose one of: ['coco', 'coco person', 'pascal_voc']")
+        raise TypeError("The chosen dataset is not supported for detection. Choose one of: ['coco', 'coco person', 'voc']")
 
-def _get_sample_paths(images_root: str = None,
-                      tfs_root: str = None,
-                      shuffle: bool = True,
-                      seed: int = None) -> list:
+def _get_samples(samples: DatasetSamples, shuffle: bool = True, seed: int = None) -> DatasetSamples:
     """
-    Gets all the paths to .jpg image files and corresponding .tfs labels
-    files under separate directories.
+    Orders the samples of a dataset split by image path and shuffles them if requested.
 
-    Returns a list of:
-        [
-            [images_root/basename_1.jpg, tfs_root/basename_1.tfs],
-            [images_root/basename_2.jpg, tfs_root/basename_2.tfs],
-            ...
-        ]
-
-    If the corresponding .tfs file is missing, the .jpg is ignored.
+    If the `shuffle` argument is set to True and the `seed` argument is not
+    set (or set to None), the samples are shuffled but results are not reproducible.
     """
 
-    if not os.path.isdir(images_root):
-        raise ValueError(f"Unable to find images directory {images_root}")
-    if not os.path.isdir(tfs_root):
-        raise ValueError(f"Unable to find tfs directory {tfs_root}")
-
-    jpg_file_paths = glob.glob(os.path.join(Path(images_root), "*.jpg"))
-    if not jpg_file_paths:
-        raise ValueError(f"Could not find any .jpg image files in directory {images_root}")
-
+    order = np.argsort(samples.image_paths)
     if shuffle:
+        order = order.tolist()
         random.seed(seed)
-        random.shuffle(jpg_file_paths)
-    else:
-        jpg_file_paths.sort()
+        random.shuffle(order)
 
-    samples_paths = []
-    for jpg_path in jpg_file_paths:
-        tfs_path = os.path.join(tfs_root, Path(jpg_path).stem + ".tfs")
-        if os.path.isfile(tfs_path):
-            samples_paths.append([jpg_path, tfs_path])
-
-    return samples_paths
+    return DatasetSamples(image_paths=samples.image_paths[order], labels=samples.labels[order])
 
 def _get_image_paths(dataset_root: str = None, shuffle: bool = True, seed: int = None) -> list:
     """
@@ -305,29 +290,29 @@ def _get_image_paths(dataset_root: str = None, shuffle: bool = True, seed: int =
 
     return jpg_file_paths
 
-def _split_file_paths(data_paths, split_ratio=None):
+def _split_samples(samples: DatasetSamples, split_ratio=None):
     """
-    Splits a list in two according to a specified split ratio.
+    Splits the samples of a dataset in two according to a specified split ratio.
 
     Arguments:
-        paths:
-            A list, the list to split. Items can be either image file paths
-            or (image, labels) pairs of file paths.
+        samples:
+            The samples to split.
         split_ratio:
             A float greater than 0 and less than 1, specifies the ratio
-            to use to split the input list.
+            to use to split the input samples.
 
     Returns:
-        Two sub-lists of the input list. The length of the first sublist is
-        N*(1 - split_ratio) and the length of the second one is N*split_ratio.
+        Two sub-sets of the input samples. The size of the first one is
+        N*(1 - split_ratio) and the size of the second one is N*split_ratio.
     """
 
-    num_examples = len(data_paths)
+    num_examples = len(samples.image_paths)
     size = num_examples - math.floor(split_ratio * num_examples)
-    return data_paths[:size], data_paths[size:]
+    return (DatasetSamples(image_paths=samples.image_paths[:size], labels=samples.labels[:size]),
+            DatasetSamples(image_paths=samples.image_paths[size:], labels=samples.labels[size:]))
 
 def _create_image_and_labels_loader(
-            example_paths: list = None,
+            samples: DatasetSamples = None,
             image_size: tuple = None,
             batch_size: int = 64,
             rescaling: tuple = None,
@@ -342,7 +327,7 @@ def _create_image_and_labels_loader(
     Creates a tf.data.Dataset data loader for object detection.
     Supplies batches of images with their groundtruth labels.
 
-    Labels in the dataset .tfs files must be in (class, x, y, w, h)
+    Labels must be in (class, x, y, w, h)
     format. The (x, y, w, h) bounding box coordinates must be
     normalized. The data loader converts them to a pair of diagonally
     opposite corners coordinates (x1, y1, x2, y2), with either normalized
@@ -352,9 +337,9 @@ def _create_image_and_labels_loader(
     gets resized. They are invariant.
 
     Arguments:
-        example_paths:
-            List of (<image-file-path>, <labels-file-path>) pairs,
-            each pair being a dataset example.
+        samples:
+            The image file paths and the labels of the dataset examples.
+            Labels are fed to the data loader from memory.
         image_size:
             A tuple of 2 integers: (width, height).
             Size of the images supplied by the data loader.
@@ -393,10 +378,7 @@ def _create_image_and_labels_loader(
         A tf.data.Dataset data loader.
     """
 
-    def _load_with_fit(data_paths):
-
-        image_path = data_paths[0]
-        labels_path = data_paths[1]
+    def _load_with_fit(image_path, labels_in):
 
         # Load the input image
         channels = 1 if color_mode == "grayscale" else 3
@@ -413,30 +395,23 @@ def _create_image_and_labels_loader(
         image_out = tf.cast(image_out, tf.float32)
         image_out = rescaling[0] * image_out + rescaling[1]
 
-        # Load the input labels
-        data = tf.io.read_file(labels_path)
-        labels_in = tf.io.parse_tensor(data, out_type=tf.float32)
-
         # Convert the input boxes coordinates from
         # normalized (x, y, w, h) to absolute opposite
         # corners coordinates (x1, y1, x2, y2)
         boxes_out = bbox_center_to_corners_coords(
-                            tf.expand_dims(labels_in[..., 1:], axis=0),
+                            tf.expand_dims(labels_in[..., 4:], axis=0),
                             image_size=(width_out, height_out),
                             normalize=normalize,
                             clip_boxes=clip_boxes)
         boxes_out = tf.squeeze(boxes_out)
 
-        # Concatenate classes and output boxes
-        labels_out = tf.concat([labels_in[..., 0:1], boxes_out], axis=-1)
+        # Concatenate ID / classes and output boxes
+        labels_out = tf.concat([labels_in[..., 0:4], boxes_out], axis=-1)
 
         return image_out, labels_out
 
 
-    def _load_with_crop_or_pad(data_paths):
-
-        image_path = data_paths[0]
-        labels_path = data_paths[1]
+    def _load_with_crop_or_pad(image_path, labels_in):
 
         # Load the input image
         channels = 1 if color_mode == "grayscale" else 3
@@ -452,17 +427,13 @@ def _create_image_and_labels_loader(
         image_out = tf.cast(image_out, tf.float32)
         image_out = rescaling[0] * image_out + rescaling[1]
 
-        # Read the input labels
-        data = tf.io.read_file(labels_path)
-        labels_in = tf.io.parse_tensor(data, out_type=tf.float32)
-
         # Convert the input boxes coordinates from
         # normalized (x, y, w, h) to absolute opposite
         # corners coordinates (x1, y1, x2, y2)
         width_in = tf.shape(image_in)[1]
         height_in = tf.shape(image_in)[0]
         boxes_in = bbox_center_to_corners_coords(
-                            tf.expand_dims(labels_in[..., 1:], axis=0),
+                            tf.expand_dims(labels_in[..., 4:], axis=0),
                             image_size=(width_in, height_in),
                             normalize=False,
                             clip_boxes=True)
@@ -508,14 +479,14 @@ def _create_image_and_labels_loader(
         is_padding = tf.math.logical_or(is_outside_image, is_padding)
 
         # Gather the labels that are not padding labels
-        classes = labels_in[:, 0:1]
+        classes = labels_in[:, 0:4]
         labels_out = tf.concat([classes, boxes_out], axis=-1)
         indices = tf.where(tf.math.logical_not(is_padding))
         true_labels = tf.gather_nd(labels_out, indices)
 
         # Create the padding labels
         pad_size = tf.math.reduce_sum(tf.cast(is_padding, dtype=tf.int32))
-        padding_labels = tf.zeros([pad_size, 5], dtype=tf.float32)
+        padding_labels = tf.zeros([pad_size, 8], dtype=tf.float32)
 
         # Concatenate the true labels and padding labels
         labels_out = tf.concat([true_labels, padding_labels], axis=0)
@@ -523,14 +494,14 @@ def _create_image_and_labels_loader(
         return image_out, labels_out
 
 
-    ds = tf.data.Dataset.from_tensor_slices((example_paths))
+    ds = tf.data.Dataset.from_tensor_slices((samples.image_paths, samples.labels))
     if shuffle_buffer_size:
-        buffer_size = len(example_paths)
+        buffer_size = len(samples.image_paths)
         ds = ds.shuffle(buffer_size, reshuffle_each_iteration=True)
     if aspect_ratio == "fit":
-        ds = ds.map(_load_with_fit)
+        ds = ds.map(_load_with_fit, num_parallel_calls=tf.data.AUTOTUNE)
     else:
-        ds = ds.map(_load_with_crop_or_pad)
+        ds = ds.map(_load_with_crop_or_pad, num_parallel_calls=tf.data.AUTOTUNE)
     ds = ds.batch(batch_size)
     if prefetch:
         ds = ds.prefetch(tf.data.AUTOTUNE)
@@ -614,13 +585,25 @@ def _create_image_loader(
 
 def get_training_dataloader(
                 cfg: DictConfig,
+                samples: dict,
                 image_size: tuple = None,
                 train_batch_size: int = None,
                 val_batch_size: int = None,
                 normalize: bool = True,
                 clip_boxes: bool = True,
                 seed: int = None,
-                verbose: bool = True) -> tf.data.Dataset:
+                verbose: bool = True) -> tuple:
+    """
+    Creates the training, validation and test data loaders.
+
+    The `samples` dictionary holds the DatasetSamples of the 'train' split and,
+    optionally, of the 'val' and 'test' splits. If there is no 'val' split, it is
+    created using a part of the training samples. If there is no 'test' split,
+    the validation samples are used.
+
+    Returns:
+        The training, validation and test data loaders, and the samples of the test data loader.
+    """
 
     cds = cfg.dataset
 
@@ -630,9 +613,11 @@ def get_training_dataloader(
     if not image_size:
         train_image_size = cfg.model.input_shape[:2]
         val_image_size = cfg.model.input_shape[:2]
+        test_image_size = cfg.model.input_shape[:2]
     else:
         train_image_size = image_size
         val_image_size = image_size
+        test_image_size = image_size
 
     if cfg.data_augmentation and cfg.data_augmentation.random_periodic_resizing is not None:
         random_sizes = tf.cast(cfg.data_augmentation.random_periodic_resizing.image_sizes, tf.int32)
@@ -646,49 +631,42 @@ def get_training_dataloader(
 
     validation_split = getattr(cds, "validation_split", 0.2)
 
-    train_images_dir = cds.train_images_path
-    train_tfs_dir = cds.training_path
-    if cds.format == "tfs":
-         train_tfs_dir = cds.train_annotations_path
+    if not samples or samples.get('train') is None:
+        raise RuntimeError("No training samples were loaded.")
 
-    if not os.path.isdir(train_images_dir):
-        raise RuntimeError(f"train_images_path '{train_images_dir}' does not exist or is not a directory.")
-    if not os.path.isdir(train_tfs_dir):
-        raise RuntimeError(f"training_path '{train_tfs_dir}' does not exist or is not a directory.")
+    train_examples = _get_samples(samples['train'], shuffle=True, seed=seed)
 
-    train_example_paths = _get_sample_paths(train_images_dir, train_tfs_dir, shuffle=True, seed=seed)
-
-    has_explicit_val = (
-        getattr(cds, "val_images_path", None) and
-        getattr(cds, "validation_path", None) and
-        os.path.isdir(cds.val_images_path) and
-        os.path.isdir(cds.validation_path)
-    )
+    has_explicit_val = samples.get('val') is not None
 
     if has_explicit_val:
-        val_example_paths = _get_sample_paths(cds.val_images_path, cds.validation_path, shuffle=True, seed=seed)
+        val_examples = _get_samples(samples['val'], shuffle=True, seed=seed)
     else:
-        train_example_paths, val_example_paths = _split_file_paths(
-            train_example_paths,
+        train_examples, val_examples = _split_samples(
+            train_examples,
             split_ratio=validation_split
         )
 
+    has_explicit_test = samples.get('test') is not None
+
+    if has_explicit_test:
+        test_examples = _get_samples(samples['test'], shuffle=True, seed=seed)
+    else:
+        test_examples = val_examples
+
     if verbose:
         print("Training set:")
-        print(" images path:", train_images_dir)
-        print(" tfs path:", train_tfs_dir)
-        print(" size:", len(train_example_paths))
+        print(" images path:", getattr(cds, "train_images_path", None))
+        print(" size:", len(train_examples.image_paths))
         print("Validation set:")
         if has_explicit_val:
-            print(" images path:", cds.val_images_path)
-            print(" tfs path:", cds.validation_path)
+            print(" images path:", getattr(cds, "val_images_path", None))
         else:
             print(" created using {:.1f}% of the training data".format(100 * validation_split))
-        print(" size:", len(val_example_paths))
+        print(" size:", len(val_examples.image_paths))
 
     cpp = cfg.preprocessing
     train_ds = _create_image_and_labels_loader(
-        train_example_paths,
+        train_examples,
         image_size=train_image_size,
         batch_size=train_batch_size,
         rescaling=(cpp.rescaling.scale, cpp.rescaling.offset),
@@ -701,7 +679,7 @@ def get_training_dataloader(
         prefetch=True)
 
     val_ds = _create_image_and_labels_loader(
-        val_example_paths,
+        val_examples,
         image_size=val_image_size,
         batch_size=val_batch_size,
         rescaling=(cpp.rescaling.scale, cpp.rescaling.offset),
@@ -709,19 +687,40 @@ def get_training_dataloader(
         aspect_ratio=cpp.resizing.aspect_ratio,
         color_mode=cpp.color_mode,
         normalize=normalize,
-        clip_boxes=clip_boxes)
+        clip_boxes=clip_boxes,
+        prefetch=True)
+    
+    test_ds = _create_image_and_labels_loader(
+        test_examples,
+        image_size=test_image_size,
+        batch_size=val_batch_size,
+        rescaling=(cpp.rescaling.scale, cpp.rescaling.offset),
+        interpolation=cpp.resizing.interpolation,
+        aspect_ratio=cpp.resizing.aspect_ratio,
+        color_mode=cpp.color_mode,
+        normalize=normalize,
+        clip_boxes=clip_boxes,
+        prefetch=True)
+    
 
-    return train_ds, val_ds
+    return train_ds, val_ds, test_ds, test_examples
 
 
 def get_evaluation_dataloader(
                     cfg: DictConfig,
+                    samples: dict,
                     image_size: tuple = None,
                     val_batch_size: int = 64,
                     normalize: bool = None,
                     clip_boxes: bool = True,
                     seed: int = None,
-                    verbose: bool = True) -> tf.data.Dataset:
+                    verbose: bool = True) -> tuple:
+    """
+    Creates the evaluation data loader from the 'test' samples.
+
+    Returns:
+        The evaluation data loader and its samples.
+    """
 
     cds = cfg.dataset
     if seed is None:
@@ -729,28 +728,19 @@ def get_evaluation_dataloader(
     if not image_size:
         image_size = cfg.model.input_shape[:2]
 
-    test_images_dir = getattr(cds, "test_images_path", None)
-    test_tfs_dir = cds.test_path
-    if cds.format == "tfs":
-         test_tfs_dir = cds.test_annotations_path
+    if not samples or samples.get('test') is None:
+        raise RuntimeError("No test samples were loaded.")
 
-    if not test_images_dir or not os.path.isdir(test_images_dir):
-        raise RuntimeError(f"test_images_path '{test_images_dir}' does not exist or is not a directory.")
-
-    if not test_tfs_dir or not os.path.isdir(test_tfs_dir):
-        raise RuntimeError(f"test_path '{test_tfs_dir}' does not exist or is not a directory.")
-
-    example_paths = _get_sample_paths(test_images_dir, test_tfs_dir, shuffle=True, seed=seed)
+    examples = _get_samples(samples['test'], shuffle=True, seed=seed)
 
     if verbose:
         print("Evaluation dataset:")
-        print(" images path:", test_images_dir)
-        print(" tfs path:", test_tfs_dir)
-        print(" size:", len(example_paths))
+        print(" images path:", getattr(cds, "test_images_path", None))
+        print(" size:", len(examples.image_paths))
 
     cpp = cfg.preprocessing
     test_ds = _create_image_and_labels_loader(
-        example_paths,
+        examples,
         image_size=image_size,
         batch_size=val_batch_size,
         rescaling=(cpp.rescaling.scale, cpp.rescaling.offset),
@@ -758,9 +748,10 @@ def get_evaluation_dataloader(
         aspect_ratio=cpp.resizing.aspect_ratio,
         color_mode=cpp.color_mode,
         normalize=normalize,
-        clip_boxes=clip_boxes)
+        clip_boxes=clip_boxes,
+        prefetch=True)
 
-    return test_ds
+    return test_ds, examples
 
 def get_quantization_dataloader(
                 cfg: DictConfig,
@@ -813,8 +804,8 @@ def get_quantization_dataloader(
     # Look for a dataset
     if cds.quantization_path:
         ds_path = cds.quantization_path
-    elif cds.training_path:
-        ds_path = cds.training_path
+    elif cds.train_images_path:
+        ds_path = cds.train_images_path
     else:
         # No dataset available, quantize with fake data
         return None
@@ -858,8 +849,7 @@ def get_prediction_dataloader(
             cfg: DictConfig,
             image_size: tuple = None,
             batch_size: int = 64,
-            seed: int = None,
-            verbose: bool = True) -> tf.data.Dataset:
+            seed: int = None,) -> tf.data.Dataset:
     """
     Creates a data loader for making predictions.
 
@@ -877,10 +867,6 @@ def get_prediction_dataloader(
             An integer, the seed to use to make file paths shuffling
             reproducible.
             Defaults to cfg.prediction.seed
-        verbose:
-            A boolean. If True, the dataset path and size are displayed.
-            If False, no message is displayed.
-            Default to True.
 
     Returns:
         A tf.data.Dataset data loader
@@ -891,7 +877,7 @@ def get_prediction_dataloader(
 
     image_paths = _get_image_paths(cfg.dataset.prediction_path, seed=seed)
 
-    if verbose:
+    if getattr(cfg.dataset, 'verbose', True):
         print("Prediction dataset:")
         print("  path:", cfg.dataset.prediction_path)
         print("  size:", len(image_paths))
@@ -917,7 +903,8 @@ def load_subset_dataloaders(cfg: DictConfig = None,
                     image_size: tuple[int] = None,
                     train_batch_size: int = None,
                     val_batch_size: int= None,
-                    seed: int = None
+                    seed: int = None,
+                    samples: dict = None
                     ) -> dict[str, tf.data.Dataset]:
     """
     Creates and returns a dictionary of TensorFlow datasets for requested data splits
@@ -937,6 +924,8 @@ def load_subset_dataloaders(cfg: DictConfig = None,
                                     Training/validation use cfg.training.batch_size,
                                     quantization/prediction use batch_size=1.
         seed (int, optional): Random seed for shuffling. If None, uses seed from config.
+        samples (dict, optional): DatasetSamples of the 'train', 'val' and 'test' splits,
+                                  required to load the training and evaluation datasets.
 
     Returns:
         dict[str, tf.data.Dataset]: Dictionary containing dataset splits with keys:
@@ -944,23 +933,27 @@ def load_subset_dataloaders(cfg: DictConfig = None,
             - 'valid': Validation dataset or None
             - 'quantization': Quantization dataset or None
             - 'test': Test dataset or None
+            - 'test_gt': COCO-format ground truth of the test dataset, or None
             - 'predict': Prediction dataset or None
         Each loaded dataset is prefetched using tf.data.AUTOTUNE for optimal performance.
     """
 
     train_ds, val_ds = None, None
     test_ds = None
+    test_samples = None
     quantization_ds = None
     predict_ds = None
 
     if is_training:
-        train_ds, val_ds = get_training_dataloader(cfg=cfg,
+        train_ds, val_ds, test_ds, test_samples = get_training_dataloader(cfg=cfg,
+                                                samples=samples,
                                                 image_size=image_size,
                                                 train_batch_size=cfg.training.batch_size,
                                                 val_batch_size=val_batch_size)
 
-    if is_evaluation:
-        test_ds = get_evaluation_dataloader(cfg=cfg,
+    elif is_evaluation:
+        test_ds, test_samples = get_evaluation_dataloader(cfg=cfg,
+                                            samples=samples,
                                             image_size=image_size,
                                             normalize=False,
                                             val_batch_size=val_batch_size)
@@ -976,10 +969,15 @@ def load_subset_dataloaders(cfg: DictConfig = None,
                                             batch_size=1,
                                             seed=seed)
 
+    test_gt = None
+    if test_samples is not None:
+        test_gt = coco_ground_truth(test_samples, cfg.dataset.class_names)
+
     return {
         'train': train_ds,
         'valid': val_ds,
         'quantization': quantization_ds,
         'test': test_ds,
+        'test_gt': test_gt,
         'predict': predict_ds
     }

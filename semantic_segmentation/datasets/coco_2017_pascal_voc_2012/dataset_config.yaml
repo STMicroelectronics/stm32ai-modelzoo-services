@@ -2,7 +2,7 @@ coco:
   annotations_path: '../COCO2017/annotations/instances_train2017.json'
   images_path: '../COCO2017/train2017/'
 
-pascal_voc:
+voc:
   images_path: '../VOC2012_train_val/JPEGImages/'
   masks_path: '../VOC2012_train_val/SegmentationClassAug/'
   txt_training_file: '../VOC2012_train_val/ImageSets/Segmentation/trainaug.txt'

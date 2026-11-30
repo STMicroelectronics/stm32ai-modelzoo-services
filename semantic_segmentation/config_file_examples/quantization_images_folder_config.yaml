@@ -1,12 +1,14 @@
-model:
-   model_type: deeplab
-   model_path: ../../stm32ai-modelzoo/semantic_segmentation/deeplabv3/ST_pretrainedmodel_public_dataset/person_coco_2017_pascal_voc_2012/st_deeplabv3_mnv2_a050_s16_asppv2_256/st_deeplabv3_mnv2_a050_s16_asppv2_256.keras
-
 operation_mode: quantization
 
+model:
+   model_type: deeplab
+   model_name: st_deeplabv3_mnv2_a050_s16_asppv2
+   input_shape: (256, 256, 3)
+
 dataset:
-  dataset_name: person_coco_2017_pascal_voc_2012
-  quantization_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
+   dataset_name: coco_voc
+   dataset_subsetname: person
+   quantization_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
 
 preprocessing:
    rescaling:
@@ -25,8 +27,8 @@ quantization:
    export_dir: quantized_models
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

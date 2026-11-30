@@ -8,6 +8,10 @@ general:
 
 operation_mode: training
 
+model:
+  model_name: st_ign  # choices=['st_ign', 'st_gmp', 'custom_model']
+  input_shape: (24, 3, 1)
+
 dataset:
   dataset_name: wisdm  # wisdm or mobility_v1
   class_names: [Jogging,Stationary,Stairs,Walking]  # [Stationary,Walking,Jogging,Biking] for mobility_v1
@@ -20,14 +24,10 @@ preprocessing: # mandatory
   gravity_rot_sup: True  # mandatory
   normalization: False # mandatory
 
-model:
-  model_name: st_ign  # choices=['st_ign', 'st_gmp', 'custom_model']
-  input_shape: (24, 3, 1)
-
 training:
   dropout: 0.5                     # Optional, only used for `st_ign` or `st_gmp` model use it if you want a dropout layer to be included in the model
   batch_size: 256
-  epochs: 200
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.001
@@ -45,8 +45,8 @@ training:
       patience: 60
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

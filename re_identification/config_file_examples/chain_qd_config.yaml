@@ -1,12 +1,14 @@
 general:
 
-model:
-   model_path: ../../stm32ai-modelzoo/re_identification/osnet/ST_pretrainedmodel_public_dataset/DeepSportradar/osnet_a100_256_128_tfs/osnet_a100_256_128_tfs.keras
-
 operation_mode: chain_qd
 
+model:
+  model_name: osnet_a100 
+  input_shape: (256, 128, 3)
+
 dataset:
-  quantization_path:      ./datasets/DeepSportradar-ReID/reid_training 
+  dataset_name: deepsportradar
+  quantization_path:      ./datasets/deepsportradar/reid_training 
   quantization_split: 0.2
 
 preprocessing:
@@ -26,8 +28,8 @@ tools:
    stedgeai:
       optimization: balanced
       on_cloud: False
-      path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-   path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 deployment:
    c_project_path: ../application_code/image_classification/STM32N6/
@@ -44,10 +46,9 @@ app: # application deployment with L2 normalization cosine distance
    lost_time_in_ms: 1000
    start_tracking_conf_threshold: 0.9
 
-
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

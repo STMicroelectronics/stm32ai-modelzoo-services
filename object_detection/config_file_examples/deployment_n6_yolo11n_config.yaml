@@ -2,7 +2,10 @@ operation_mode: deployment
 
 model:
   model_type: yolov11n
-  model_path: https://github.com/stm32-hotspot/ultralytics/raw/refs/heads/main/examples/YOLOv8-STEdgeAI/stedgeai_models/object_detection/yolo11/yolo11n_256_quant_pc_uf_od_coco-person-st.tflite
+  model_name: yolov11n
+  pretrained_dataset_name: coco_person
+  input_shape: [3, 256, 256]
+  model_precision: w8a8_ptq
 
 dataset:
   class_names: [person]
@@ -23,8 +26,8 @@ tools:
   stedgeai:
     optimization: balanced
     on_cloud: False
-    path_to_stedgeai: C:/ST/STEdgeAI/4.0/Utilities/windows/stedgeai.exe
-  path_to_cubeIDE: C:/ST/STM32CubeIDE_1.17.0/STM32CubeIDE/stm32cubeide.exe
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 deployment:
   c_project_path: ../application_code/object_detection/STM32N6/
@@ -35,8 +38,8 @@ deployment:
     board: STM32N6570-DK
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

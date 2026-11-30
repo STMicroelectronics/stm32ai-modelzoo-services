@@ -98,6 +98,14 @@ class CloudBackend(Stm32AiBackend):
 
     def get_user(self):
         return self.user_service.get_user()
+    
+    def calculate_macc(self, nodes: list) -> int:
+        macc = 0
+        for node in nodes:
+            macc += node.get('macc', 0)
+            if node.get('subgraph_nodes', []) is not None:
+                macc += self.calculate_macc(node.get('subgraph_nodes', []))
+        return macc
 
     def analyze(self, options: CliParameters) -> AnalyzeResult:
         rid = self.stm32ai_service.trigger_analyze(options)
@@ -117,7 +125,7 @@ class CloudBackend(Stm32AiBackend):
         cli_version_str = info['environment']['tools'][0]['version']  if info is not None else report['cli_version_str']
         cli_parameters = info['environment']['tools'][0]['arguments']  if info is not None else report['cli_parameters']
         memory_footprint = graph.get('memory_footprint', {}) if graph else info.get('memory_footprint', {})
-        macc = functools.reduce(lambda a, b: a+b, map(lambda a: a['macc'], cinfo_graph['nodes']), 0) if cinfo_graph \
+        macc = self.calculate_macc(cinfo_graph['nodes']) if cinfo_graph \
             else graph['macc'] if graph \
                 else 0
         analyze_result = AnalyzeResult(
@@ -239,7 +247,7 @@ class CloudBackend(Stm32AiBackend):
             memory_footprint=cinfo.get('memory_footprint', {})
             validate_result = ValidateResult(
                 rom_size=memory_footprint['weights'],
-                macc=functools.reduce(lambda a, b: a+b, map(lambda a: a['macc'], cinfo_graph['nodes']), 0),
+                macc=self.calculate_macc(cinfo_graph['nodes']) if cinfo_graph else 0,
                 ram_size=memory_footprint['activations'],
                 total_ram_io_size=functools.reduce(
                     lambda a, b: a+b,
@@ -350,6 +358,35 @@ class CloudBackend(Stm32AiBackend):
                 graph = result['benchmark']['graph']
                 exec_time = cinfo_graph.get('exec_time') if cinfo_graph else graph.get('exec_time', {})
                 c_arrays = {}
+                duration_ms = exec_time.get('duration_ms', -1)
+                # Get total counters performed during the benchmark
+                total_counters = exec_time.get('cycles', -1)
+                npu_exec_time = 0.0
+                cpu_exec_time = 0.0
+                hsp_exec_time = 0.0
+
+                for node in cinfo['graphs'][0]['nodes']:
+                    if node.get('exec_time', None) is None:
+                        continue
+                    node_exec_time = node['exec_time']
+                    if node_exec_time.get('counters', None) is not None:
+                        counters = node_exec_time['counters']
+                        # If length equals 1, means we are not working in Neural-ART
+                        # so node is either for CPU, or HSP
+                        if len(counters) == 1:
+                            if any('hsp' in f.lower() for f in node.get('sw_functions', [])):
+                                hsp_exec_time += node_exec_time.get('duration_ms', 0)
+                            else:
+                                cpu_exec_time += node_exec_time.get('duration_ms', 0)
+                        # Else, we are in Neural-ART, and we have 3 counters:
+                        # SW Init / NPU / SW Post-processing. 
+                        # We consider that SW Init and Post-processing are for CPU, and the middle one is for NPU
+                        if len(counters) == 3:
+                            npu_exec_time += (duration_ms / total_counters * counters[1])
+                            cpu_exec_time += (duration_ms / total_counters * (counters[0] + counters[2]))
+
+
+
                 for arr in [b for b in  cinfo['buffers'] if b['is_param'] is True]:
                     c_arrays[arr['name']] = arr
                 memory_footprint = memory_mapping.get('memoryFootprint', cinfo.get("memory_footprint", {}))
@@ -375,7 +412,7 @@ class CloudBackend(Stm32AiBackend):
                         + memory_footprint.get('kernel_ram', 0)
                         + memory_footprint.get('toolchain_ram',
                                     memory_footprint.get('extra_ram', 0)),
-                    macc=functools.reduce(lambda a, b: a+b, map(lambda a: a['macc'], cinfo_graph['nodes']), 0),
+                    macc=self.calculate_macc(cinfo_graph['nodes']) if cinfo_graph else 0,
                     total_ram_io_size=functools.reduce(
                         lambda a, b: a+b,
                         memory_footprint['io'], 0),
@@ -406,6 +443,9 @@ class CloudBackend(Stm32AiBackend):
                     external_ram_consumption=external_ram_consumption,
                     internal_flash_consumption=internal_flash_usage,
                     external_flash_consumption=external_flash_usage,
+                    npu_exec_time_ms=npu_exec_time,
+                    cpu_exec_time_ms=cpu_exec_time,
+                    hsp_exec_time_ms=hsp_exec_time,
                 )
                 return benchmark_result
             elif result:

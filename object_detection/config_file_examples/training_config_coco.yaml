@@ -18,9 +18,10 @@ dataset:
   format: coco
   class_names: [person]
   dataset_name: coco
+  dataset_subsetname: person
   exclude_unlabeled: true
   download_data: false
-  max_detections: 20
+  max_gt: 20
   train_images_path: /local/data/mini_od_person/coco/train2017
   train_annotations_path: /local/data/mini_od_person/coco/annotations/person_train2017.json
   val_images_path: /local/data/mini_od_person/coco/val2017
@@ -62,7 +63,7 @@ data_augmentation:
 training:
   dropout: null
   batch_size: 64
-  epochs: 400
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.0025
@@ -88,8 +89,8 @@ postprocessing:
   max_detection_boxes: 100
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

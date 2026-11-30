@@ -17,6 +17,7 @@ model:
 dataset:
   format : darknet_yolo
   dataset_name: darknet_yolo
+  dataset_subsetname: person
   class_names: [person]
   download_data: false
   exclude_unlabeled: true
@@ -61,7 +62,7 @@ data_augmentation:
 training:
   dropout: null
   batch_size: 64
-  epochs: 400
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.0025
@@ -87,8 +88,8 @@ postprocessing:
   max_detection_boxes: 100
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

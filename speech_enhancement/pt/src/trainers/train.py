@@ -12,7 +12,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 from speech_enhancement.pt.src.trainers import MagSpecTrainer
 from speech_enhancement.pt.src.utils import plot_training_metrics
-from common.utils import log_to_file
+from common.utils import (log_to_file, get_full_model_path)
 
 import pandas as pd
 from onnxruntime import InferenceSession
@@ -60,7 +60,7 @@ class SETrainerWrapper:
         if cfg.training.snapshot_path is None:
             snapshot_path = Path(cfg.output_dir, 'training_logs', 'training_snapshot.pth')
         else:
-            snapshot_path = cfg.training.snapshot_path
+            snapshot_path = Path(cfg.training.snapshot_path)
         
         # If snapshot file exists, it will be loaded automatically by the trainer
         # Log this to file
@@ -95,7 +95,7 @@ class SETrainerWrapper:
                                 reference_metric=cfg.training.reference_metric,
                                 **preproc_args,
                                 **regularization_args)
-        
+
     def _plot_figures(self):
         '''Plot and save the training metrics figure.
 
@@ -156,6 +156,10 @@ class SETrainerWrapper:
         
         best_model.eval()
         best_model.to("cpu")
+        best_state_dict_path = get_full_model_path(cfg=self.cfg,
+                                                   output_extension="pth",
+                                                   action="training")
+        torch.save(best_model.state_dict(), best_state_dict_path)
         best_onnx_model_path = Path(self.cfg.output_dir, self.cfg.general.saved_models_dir, 'best_trained_model.onnx')
         torch.onnx.export(best_model,
                         dummy_tensor,
@@ -168,7 +172,20 @@ class SETrainerWrapper:
                         dynamic_axes={"input":{2:"seq_len"},
                                         "output":{2:"seq_len"}} # Dynamic sequence length axes
                         )
-        
+        full_model_path = get_full_model_path(cfg=self.cfg,
+                                              output_extension="onnx",
+                                              action="training")
+        torch.onnx.export(best_model,
+                        dummy_tensor,
+                        full_model_path,
+                        export_params=True,
+                        opset_version=self.cfg.training.opset_version,
+                        do_constant_folding=True,
+                        input_names=["input"],
+                        output_names=["output"],
+                        dynamic_axes={"input":{2:"seq_len"},
+                                        "output":{2:"seq_len"}} # Dynamic sequence length axes
+                        )
         print("\n [INFO] Training complete\n"
               f"Trained model saved at {onnx_model_path}")
 

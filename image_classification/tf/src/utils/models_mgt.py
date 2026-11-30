@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 from typing import Tuple, Dict, Optional, List
 import tensorflow as tf
+import numpy as np
 from omegaconf import DictConfig
 
 from common.utils import transfer_pretrained_weights, check_attribute_value, check_model_support, check_attributes
@@ -51,9 +52,10 @@ def change_model_number_of_classes(model: tf.keras.Model, num_classes: int):
 
     output_shape = num_classes
 
-    # If the model already has the correct number of classes -> dont do anything
+    # If the model already has the correct number of classes -> dont do anything.
+    # With 2 classes, a single sigmoid output unit is a valid binary head too.
     for outp in model.outputs:
-        if outp.shape[-1] == output_shape:
+        if outp.shape[-1] == output_shape or (num_classes == 2 and outp.shape[-1] == 1):
             return model
 
     l = -1
@@ -116,21 +118,68 @@ def change_model_input_shape(model: tf.keras.Model, new_inp_shape: Tuple):
     return new_model, old_inp_shape
 
 
-def get_loss(num_classes: int) -> tf.keras.losses:
+def get_loss(num_classes: int, model: tf.keras.Model = None) -> tf.keras.losses:
     """
-    Returns the appropriate loss function based on the number of classes in the dataset.
+    Returns the appropriate loss function for a classification model.
+
+    A model with a single output unit (sigmoid) is a binary classifier and uses the binary crossentropy.
+    A model with several output units uses the sparse categorical crossentropy, also with 2 units.
+    When the model is not given, the loss is chosen from the number of classes of the dataset.
 
     Args:
         num_classes (int): The number of classes in the dataset.
+        model (tf.keras.Model, optional): The model to train or evaluate. Its number of output units
+            selects the loss.
 
     Returns:
-        tf.keras.losses: The appropriate loss function based on the number of classes in the dataset.
+        tf.keras.losses: The appropriate loss function.
     """
+    output_units = model.outputs[0].shape[-1] if model is not None else None
+    if output_units is None:
+        output_units = 1 if num_classes <= 2 else num_classes
+
     # We use the sparse version of the categorical crossentropy because
     # this is what we use to load the dataset.
-    if num_classes > 2:
+    if output_units > 1:
         loss = tf.keras.losses.SparseCategoricalCrossentropy(from_logits=False)
     else:
         loss = tf.keras.losses.BinaryCrossentropy(from_logits=False)
 
     return loss
+
+
+def get_predicted_class(scores) -> Tuple[int, float]:
+    """
+    Returns the predicted class and its score from the output of a classification model.
+
+    A single score is the sigmoid output of a binary classifier: the probability of class 1.
+
+    Args:
+        scores: Scores of one sample, for example an array of shape (num_classes,) or (1,).
+
+    Returns:
+        Tuple[int, float]: Index of the predicted class and its score.
+    """
+    scores = np.atleast_1d(np.squeeze(np.asarray(scores)))
+    if scores.size == 1:
+        score = float(scores[0])
+        return (1, score) if score >= 0.5 else (0, 1.0 - score)
+    index = int(np.argmax(scores))
+    return index, float(scores[index])
+
+
+def scores_to_labels(scores: np.ndarray) -> np.ndarray:
+    """
+    Converts the scores of a batch to the predicted labels.
+
+    Args:
+        scores (np.ndarray): Scores of shape (batch_size, num_outputs). A single output is the
+            sigmoid output of a binary classifier, thresholded at 0.5.
+
+    Returns:
+        np.ndarray: Predicted labels of shape (batch_size,).
+    """
+    scores = np.asarray(scores)
+    if scores.shape[1] == 1:
+        return np.where(scores[:, 0] < 0.5, 0, 1)
+    return scores.argmax(axis=1)

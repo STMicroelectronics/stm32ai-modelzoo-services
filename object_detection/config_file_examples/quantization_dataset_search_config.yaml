@@ -1,0 +1,69 @@
+general:
+  project_name: st_yololcv1
+  gpu_memory_limit: 16
+  num_threads_tflite: 12
+  global_seed: 814
+
+operation_mode: quantization
+
+model:
+  model_type: st_yololcv1
+  model_name: st_yololcv1
+  input_shape: (192,192,3)
+
+
+dataset:
+  dataset_name: coco
+  format: coco
+  class_names: [person]
+  dataset_subsetname: person
+  exclude_unlabeled: false
+  download_data: false
+  max_gt: 20
+  test_images_path: /local/data/COCO/val2017
+  test_annotations_path: /local/data/COCO/annotations/instances_val2017_person.json
+  quantization_path: /local/data/od_coco_2017_person/train
+  quantization_split: 1.0
+
+preprocessing:
+  rescaling:
+    scale: 1/255
+    offset: 0
+  resizing:
+    aspect_ratio: fit
+    interpolation: nearest
+  color_mode: rgb
+
+postprocessing:
+  confidence_thresh: 0.001
+  NMS_thresh: 0.5
+  IoU_eval_thresh: 0.5
+  plot_metrics: false
+  max_detection_boxes: 100
+
+quantization:
+  operating_mode: calib_dataset_search
+  quantizer: onnx_quantizer
+  target_opset: 21
+  granularity: per_channel 
+  quantization_type: PTQ
+  export_dir: quantized_models
+  onnx_quant_parameters:
+    weightType: Int8
+    activType: Int8
+  calib_dataset_search_parameters:
+    flex_parameters: False
+    created_dataset_path: ./datasets/datasearch_experiments
+
+mlflow:
+   uri: ./experiments_outputs/mlruns
+
+hydra:
+   run:
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      
+      
+      
+      
+
+

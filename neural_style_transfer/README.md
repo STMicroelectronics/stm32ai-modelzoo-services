@@ -1,22 +1,10 @@
 # Neural style transfer STM32 model zoo
 
-## Directory Components:
-* [datasets](docs/README_DATASETS.md) placeholder for the neural style transfer datasets.
-* [docs](docs/) contains all readmes and documentation specific to the neural style transfer use case.
-* [tf/src](tf/src/) contains tools to do predictions or benchmark your model on your STM32 target.
+Neural Style Transfer blends the content of one image with the visual style of another (e.g. a painting), generating artistic images in real time on STM32 devices.
 
-## Quick & easy examples:
-The `operation_mode` top-level attribute specifies the operations or the service you want to execute.
+## Operation modes
 
-You can refer to readme links below that provide typical examples of operation modes, and tutorials on specific services:
-
-   - [benchmarking](./docs/README_BENCHMARKING.md)
-   - [prediction](./docs/README_PREDICTION.md)
-
-Deployment for this use-case is not supported currently. It will be added in future releases.
-All .yaml configuration examples are located in [config_file_examples](./config_file_examples/) folder.
-
-The different values of the `operation_mode` attribute and the corresponding operations are described in the table below:
+The `operation_mode` attribute defines the service you want to run for this use case. Each mode targets a specific stage of the model development workflow, from prediction to benchmarking on an STM32 board.
 
 | operation_mode attribute | Operations |
 |:---------------------------|:-----------|
@@ -30,3 +18,12 @@ The `model_type` attributes currently supported for the neural style transfer ar
 ## You don't know where to start? You feel lost?
 
 Remember that minimalistic yaml files are available [here](./config_file_examples/) to get a hands-on experience with specific services, and that all pre-trained models in the [STM32 model zoo](https://github.com/STMicroelectronics/stm32ai-modelzoo/) are provided with their configuration .yaml file used to generate them. These are very good starting points to start getting familiar with the model zoo!
+
+```{toctree}
+:maxdepth: 1
+
+Prediction <neural_style_transfer/prediction>
+Benchmarking <neural_style_transfer/benchmarking>
+Deployment <neural_style_transfer/deployment>
+Models <neural_style_transfer/models>
+```

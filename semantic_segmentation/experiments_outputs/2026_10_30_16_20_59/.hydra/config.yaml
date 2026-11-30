@@ -1,0 +1,25 @@
+operation_mode: benchmarking
+model:
+  model_type: deeplab
+  model_name: st_deeplabv3_mnv2_a050_s16_asppv2
+  input_shape: (3, 320, 320)
+  pretrained_dataset_name: coco_voc_person
+  model_precision: w8a8_ptq
+preprocessing:
+  rescaling:
+    scale: 1/127.5
+    offset: -1
+  resizing:
+    interpolation: bilinear
+    aspect_ratio: fit
+  color_mode: rgb
+tools:
+  stedgeai:
+    optimization: balanced
+    on_cloud: true
+    path_to_stedgeai: C:/ST/STEdgeAI/4.0/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_1.17.0/STM32CubeIDE/stm32cubeide.exe
+benchmarking:
+  board: STM32MP257F-EV1
+mlflow:
+  uri: ./experiments_outputs/mlruns

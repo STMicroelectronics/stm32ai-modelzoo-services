@@ -42,6 +42,7 @@ def get_coco(cfg):
         aspect_ratio=args['aspect_ratio'],
         interpolation=args['interpolation'],
         scale=args['scale'],
-        offset=args['offset']
+        offset=args['offset'],
+        nb_keypoints=args['nb_keypoints']
     )
     return dataloaders

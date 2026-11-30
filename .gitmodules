@@ -34,3 +34,6 @@
 [submodule "application_code/audio/STM32U3"]
 	path = application_code/audio/STM32U3
 	url = https://github.com/STMicroelectronics/STM32U3-GettingStarted-AudioEventDetection.git
+[submodule "application_code/audio/STM32H7P"]
+	path = application_code/audio/STM32H7P
+	url = https://github.com/STMicroelectronics/STM32H7P-GettingStarted-AudioEventDetection.git

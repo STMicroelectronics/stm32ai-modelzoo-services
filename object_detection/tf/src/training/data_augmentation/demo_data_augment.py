@@ -242,12 +242,12 @@ def demo_data_augmentation(dataset_path, dataset_name, grayscale=None, num_image
                 "operation_mode": "training",
                 "dataset": {
                     "dataset_name": dataset_name,
-                    "format": "tfs",
+                    "format": "darknet_yolo",
                     "train_images_path": dataset_path,
                     "train_annotations_path": dataset_path,
                     "class_names": ["person"],
                     "seed": None,
-                    "max_detections": 20,
+                    "max_gt": 20,
                     "validation_split": 0.1
                 },
                 "preprocessing": {

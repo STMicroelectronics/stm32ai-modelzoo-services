@@ -10,6 +10,7 @@
 import os
 import warnings
 import tensorflow as tf
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 import numpy as np
 import tqdm

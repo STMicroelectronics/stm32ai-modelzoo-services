@@ -7,8 +7,12 @@
 #  *--------------------------------------------------------------------------------------------*/
 
 __all__ = [
-            "custom_models"
+            "standard_models",
+            "custom_models",
 ]
+
+from .standard_models import * # so that models can be registered
+from .custom_models import * # so that models can be registered
 
 
 

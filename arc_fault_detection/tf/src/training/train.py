@@ -21,7 +21,7 @@ import numpy as np
 import tensorflow as tf
 
 from common.utils import log_to_file, log_last_epoch_history, LRTensorBoard, check_training_determinism, \
-                         model_summary, collect_callback_args, vis_training_curves
+                         model_summary, collect_callback_args, vis_training_curves, get_full_model_path
 
 from common.training import get_optimizer, lr_schedulers
 from arc_fault_detection.tf.src.evaluation import AFDKerasEvaluator
@@ -308,10 +308,15 @@ def train(cfg: DictConfig = None, model: tf.keras.Model = None, dataloaders: dic
     # Visualize training curves
     vis_training_curves(history=history, output_dir=output_dir)
     best_model_path = os.path.join(output_dir, saved_models_dir, "best_model.keras")
+    full_model_path = get_full_model_path(cfg=cfg,
+                                          output_extension="keras",
+                                          action="training")
     best_model = tf.keras.models.load_model(best_model_path)
     best_model.save(best_model_path)
     setattr(best_model, 'model_path', str(best_model_path))
-
+    best_model.save(full_model_path)
+    setattr(best_model, 'model_path', str(full_model_path))
+    
     # Evaluate keras best model on the validation set
     validator = AFDKerasEvaluator(cfg=cfg, model=best_model, dataloaders={"valid": dataloaders['valid']})
     validator.evaluate()

@@ -16,6 +16,7 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
 import tensorflow as tf
 import logging
+os.environ["MLFLOW_ALLOW_FILE_STORE"] = "true"
 import mlflow
 
 logging.getLogger('tensorflow').setLevel(logging.WARNING)

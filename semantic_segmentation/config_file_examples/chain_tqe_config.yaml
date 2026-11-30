@@ -5,22 +5,23 @@ general:
   global_seed: 127
   display_figures: False
 
-model:
-  model_type: deeplab
-  model_name: st_deeplabv3_mnv2_a050_s16_asppv2
-  input_shape: (320, 320, 3)
-
 operation_mode: chain_tqe
 
+model:
+   model_type: deeplab
+   model_name: st_deeplabv3_mnv2_a050_s16_asppv2
+   input_shape: (320, 320, 3)
+
 dataset:
-  dataset_name: person_coco_2017_pascal_voc_2012
+  dataset_name: coco_voc
+  dataset_subsetname: person
   class_names: ["background", "person"]
-  training_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
-  training_masks_path: ./datasets/person_COCO2017_VOC2012/SegmentationClassAug
-  training_files_path: ./datasets/person_COCO2017_VOC2012/ImageSets/Segmentation/trainaug.txt
-  validation_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
-  validation_masks_path: ./datasets/person_COCO2017_VOC2012/SegmentationClassAug
-  validation_files_path: ./datasets/person_COCO2017_VOC2012/ImageSets/Segmentation/val.txt
+  train_images_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
+  train_annotations_path: ./datasets/person_COCO2017_VOC2012/SegmentationClassAug
+  train_files_path: ./datasets/person_COCO2017_VOC2012/ImageSets/Segmentation/trainaug.txt
+  val_images_path: ./datasets/person_COCO2017_VOC2012/JPEGImages
+  val_annotations_path: ./datasets/person_COCO2017_VOC2012/SegmentationClassAug
+  val_files_path: ./datasets/person_COCO2017_VOC2012/ImageSets/Segmentation/val.txt
   quantization_split : 0.05
   
 preprocessing:
@@ -66,8 +67,8 @@ quantization:
    export_dir: quantized_models
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

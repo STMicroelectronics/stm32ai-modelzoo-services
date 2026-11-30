@@ -174,14 +174,6 @@ class BaseAEDTFDataset:
         hop_length : int, hop length used for silence removal
         trim_last_second : bool. Set to True to cut the output waveform to an integer number of seconds.
             For example, if the output waveform is 7s and 350 ms long, this option will cut the last 350 ms.
-        include_last_patch : bool. If set to False, the last spectrogram frames 
-            will be discarded if they are not enough to build a new patch with.
-            If set to True, they will be kept in a new patch which will more heavily overlap with the previous one.
-            For example, with a patch length of 20 frames, and overlap of 0.25 (thus 5 frames),
-            and an overall clip length of 127 frames, the last 7 frames would not be enough to build a new patch,
-            since we'd need 20 - 5 = 15 new frames. If include_last_patch is set to False,
-            these last 7 frames will be discarded. If it is set to True, 
-            they will be included in a new patch along with the 13 previous frames.
 
         win_length : int, passed to librosa.feature.melspectrogram. If None default to n_fft
         window : str, passed to librosa.feature.melspectrogram

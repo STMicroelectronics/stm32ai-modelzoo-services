@@ -11,6 +11,7 @@ STM AI driver - C project description loader
 
 import json
 import os
+import re
 import logging
 from typing import Optional, Union, List, Any
 
@@ -20,6 +21,19 @@ from .utils import STMAICFileError, STMAICJsonSyntaxError
 from .stm32_tools import STM32_TOOLS as STM32Tools
 
 logger = logging.getLogger(_LOGGER_NAME_)
+
+
+def _add_align_flag_to_sign_cmd(sign_cmd: Union[str, List[Any]]) -> Union[str, List[Any]]:
+    """Return the sign command with the align flag (unchanged if already present)"""
+    align_flag = '--align'
+    align_flag_re = re.compile(r'(?<!\S)--?align(?!\S)', re.IGNORECASE)
+    if isinstance(sign_cmd, list):
+        if any(align_flag_re.search(str(arg)) for arg in sign_cmd):
+            return sign_cmd
+        return sign_cmd + [align_flag]
+    if isinstance(sign_cmd, str) and not align_flag_re.search(sign_cmd):
+        return f'{sign_cmd.rstrip()} {align_flag}'
+    return sign_cmd
 
 
 class CProjectDescReader:
@@ -188,6 +202,29 @@ class CProjectDescReader:
                     raise STMAICJsonSyntaxError(f'cproject_config::{conf_name}', idx=1)
                 if 'cproject_name' not in conf:
                     raise STMAICJsonSyntaxError(f'cproject_name::{conf_name}', idx=1)
+
+        self._update_sign_cmds(env.get('STM32SigningTool', ''))
+
+    def _update_sign_cmds(self, signing_tool: str):
+        """Add the align flag to the STM32N6 sign commands if required by the signing tool version"""
+
+        n6_confs = [conf for conf in self._dict['configurations']
+                    if conf['series'] == 'stm32n6' and conf.get('sign_cmd')]
+        if not n6_confs or not signing_tool or signing_tool == 'NOT FOUND':
+            return
+
+        version = STM32Tools().get_cube_signing_tool_version(signing_tool)
+        # From v2.21, the signing tool no longer aligns the payload by default (required for STM32N6)
+        align_min_version = (2, 21)
+        if not version or version[:2] < align_min_version:
+            return
+
+        for conf in n6_confs:
+            new_cmd = _add_align_flag_to_sign_cmd(conf['sign_cmd'])
+            if new_cmd != conf['sign_cmd']:
+                logger.debug(f'"{conf["name"]}": signing tool v{".".join(str(v) for v in version)} '
+                             'detected, adding the align flag to the sign command')
+                conf['sign_cmd'] = new_cmd
 
 
 class STMAiBoardConfig:

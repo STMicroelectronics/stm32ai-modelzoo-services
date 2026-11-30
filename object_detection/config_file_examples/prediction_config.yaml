@@ -1,14 +1,15 @@
 operation_mode: prediction
 
 model:
-   model_path: ../../stm32ai-modelzoo/object_detection/st_yoloxn/ST_pretrainedmodel_public_dataset/coco_2017_person/st_yoloxn_d033_w025_320/st_yoloxn_d033_w025_320_int8.tflite
    model_type: st_yoloxn
+   model_name: st_yoloxn_d033_w025
    input_shape: (320,320,3)
-
+   model_precision : w8a8_ptq
+   
 dataset:
-  format: tfs
   dataset_name: coco
-  class_names: [ person ]
+  dataset_subsetname: person
+  class_names: [person]
   prediction_path: /local/data/od_st_person/pred/
 
 preprocessing:
@@ -26,8 +27,8 @@ postprocessing:
   max_detection_boxes: 10
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

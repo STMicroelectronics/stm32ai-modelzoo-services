@@ -264,6 +264,12 @@ def get_callbacks(cfg: DictConfig,
     
         if name in lr_scheduler_names:
             text = "lr_schedulers.{}".format(name)
+        elif name in ["KlademaInfo"]:
+            from common.training.autodnn_callbacks import KlademaInfo
+            text = "KlademaInfo"
+        elif name in ["KlademaTrainingLRScheduler"]:
+            from common.training.autodnn_callbacks import KlademaTrainingLRScheduler
+            text = "KlademaTrainingLRScheduler"
         else:
             text = "tf.keras.callbacks.{}".format(name)
 

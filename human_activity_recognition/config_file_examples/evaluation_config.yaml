@@ -4,6 +4,10 @@ general:
 
 operation_mode: evaluation
 
+model:
+  model_name: st_ign  # choices=['st_ign', 'st_gmp', 'custom_model']
+  input_shape: (24, 3, 1)
+
 dataset:
   dataset_name: wisdm  # wisdm or mobility_v1
   class_names: [Jogging,Stationary,Stairs,Walking]  # [Stationary,Walking,Jogging,Biking] for mobility_v1
@@ -12,15 +16,12 @@ dataset:
   test_path: # need paths to test.pkl for mobility_v1
   test_split: 0.25
 
-model:
-  model_path: ../../stm32ai-modelzoo/human_activity_recognition/st_ign/ST_pretrainedmodel_public_dataset/WISDM/st_ign_wl_24/st_ign_wl_24.keras # mandatory
-
 preprocessing: # mandatory
   gravity_rot_sup: true  # mandatory
   normalization: false # mandatory
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

@@ -15,13 +15,14 @@ model:
 
 dataset:
   dataset_name: coco
-  format: tfs
-  class_names: [ person ]
-  train_images_path: /local/data/mini_od_person/tfs/train/images
-  train_annotations_path: /local/data/mini_od_person/tfs/train/annotations
+  dataset_subsetname: person
+  format: darknet_yolo
+  class_names: [person]
+  train_images_path: /local/data/mini_od_person/train/images
+  train_annotations_path: /local/data/mini_od_person/train/annotations
   validation_split: 0.2
-  test_images_path: /local/data/mini_od_person/tfs/test/images
-  test_annotations_path: /local/data/mini_od_person/tfs/test/annotations
+  test_images_path: /local/data/mini_od_person/test/images
+  test_annotations_path: /local/data/mini_od_person/test/annotations
   quantization_split: 0.05
 
 preprocessing:
@@ -47,7 +48,7 @@ data_augmentation:
 training:
   dropout:
   batch_size: 64
-  epochs: 1000
+  epochs: 2
   optimizer:
     Adam:
       learning_rate: 0.001
@@ -84,8 +85,8 @@ tools:
    stedgeai:
       optimization: balanced
       on_cloud: True
-      path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-   path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+      path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+   path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
    
 deployment:
   c_project_path: ../application_code/object_detection/
@@ -96,9 +97,9 @@ deployment:
     board: STM32H747I-DISCO
 
 mlflow:
-  uri: ./tf/src/experiments_outputs/mlruns
+  uri: ./experiments_outputs/mlruns
 
 hydra:
   run:
-    dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
     

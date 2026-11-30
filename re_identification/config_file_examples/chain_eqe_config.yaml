@@ -1,16 +1,16 @@
-model:
-   model_path: ../../stm32ai-modelzoo/re_identification/osnet/ST_pretrainedmodel_public_dataset/DeepSportradar/osnet_a100_256_128_tfs/osnet_a100_256_128_tfs.keras
-
 operation_mode: chain_eqe
 
-dataset:
-  dataset_name: DeepSportradar
-  class_names:
-  test_query_path:        ./datasets/DeepSportradar-ReID/reid_test/query
-  test_gallery_path:      ./datasets/DeepSportradar-ReID/reid_test/gallery
-  quantization_path:      ./datasets/DeepSportradar-ReID/reid_training 
-  quantization_split: 0.2
+model:
+  model_name: osnet_a100 
+  input_shape: (256, 128, 3)
 
+dataset:
+  dataset_name: deepsportradar
+  class_names:
+  test_query_path:        ./datasets/deepsportradar/reid_test/query
+  test_gallery_path:      ./datasets/deepsportradar/reid_test/gallery
+  quantization_path:      ./datasets/deepsportradar/reid_training 
+  quantization_split: 0.2
 
 evaluation:
   reid_distance_metric: cosine  # Optional, choices=['euclidean', 'cosine], default is 'cosine'
@@ -32,8 +32,8 @@ quantization:
    export_dir: quantized_models
 
 mlflow:
-   uri: ./tf/src/experiments_outputs/mlruns
+   uri: ./experiments_outputs/mlruns
 
 hydra:
    run:
-      dir: ./tf/src/experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
+      dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

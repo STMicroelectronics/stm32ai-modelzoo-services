@@ -143,7 +143,6 @@ def load_imagenet_like(training_path: str = None,
         quantization_ds = None
     if quantization_ds:
         quant_split = quantization_split if quantization_split else 1.0
-        print(f'[INFO] : Quantizing by using {quant_split * 100} % of the provided dataset...')
         quantization_ds = quantization_ds.take(int(len(quantization_ds) * float(quant_split)))
 
     # Get test set

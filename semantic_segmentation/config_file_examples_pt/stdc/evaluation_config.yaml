@@ -1,0 +1,56 @@
+operation_mode: evaluation
+
+# ---------------- General Configuration ---------------- #
+general:
+  project_name: '' 
+  saved_models_dir: "stdc1_cocostuff_pt"
+  global_seed: 42
+  
+# ---------------- Model Configuration ---------------- #
+model:
+  framework: "torch"
+  model_name: stdcv1_pt
+  pretrained: True
+  model_path: None
+  pretrained_dataset_name: "cocostuff"
+  input_shape: [3, 320, 320]
+  model_precision: w8a8_ptq
+  model_type: "" # not used for torch, but required for parsing
+
+# ---------------- Dataset Configuration ---------------- #
+dataset:
+  num_classes: 171
+  # train_images_path: "./datasets/coco/images/train2017"
+  # train_annotations_path: "./datasets/coco/annotations/seg_ann/train2017"
+
+  val_images_path: "./datasets/coco/images/val2017"
+  val_annotations_path: "./datasets/coco/annotations/seg_ann/val2017"
+
+  # prediction_path: "./datasets/coco/images/val2017"
+  # test_images_path: "./datasets/coco/images/val2017"
+  # test_annotations_path: "./datasets/coco/annotations/seg_ann/val2017"
+  # quantization_path: "./datasets/coco/images/val2017"
+
+  dataset_name: cocostuff
+  num_workers: 4
+  scales: [0.75, 2.0]
+  eval_scales: [1.0]
+  class_names: ""
+
+preprocessing:
+  mean: [0.4696, 0.4464, 0.4071]
+  std: [0.2746, 0.2701, 0.2851]
+  color_mode: rgb
+  rescaling: {scale: 1/127.5, offset: -1} # NOT USED: added only for parser satisfaction
+  resizing: # NOT USED: added only for parser satisfaction
+    aspect_ratio: fit
+    interpolation: bilinear  
+
+# ---------------- MLFlow ---------------- #
+mlflow:
+  uri: ./experiments_outputs/mlruns
+
+# ---------------- Hydra ---------------- #
+hydra:
+  run:
+    dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}

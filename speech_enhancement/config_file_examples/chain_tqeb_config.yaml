@@ -6,10 +6,10 @@ general:
   display_figures: True # Set to True to display figures. Figures are saved even if set to False.
 
 operation_mode: chain_tqeb
+
 model:
-  model_name: STFTTCNN # For training
-  state_dict_path: # For training and evaluating torch models
-  model_path: # For quantization, evaluation, benchmarking and deployment only
+  model_name: stft_tcnn_medium_sigmoid # Architecture to train: stft_tcnn_medium_sigmoid, convlstm or custom
+  input_shape: (1,257) # (1, n_fft // 2 + 1). Used to name the output model files
 
 model_specific:
   # Parameters specific to your model type, e.g. n_blocks, tcn_latent_dim for STFT-TCNN
@@ -22,8 +22,8 @@ model_specific:
 
 dataset:
   dataset_name: valentini # Or "custom"
-  root_folder: /local/datasets/Valentini # Root folder of dataset
-  n_speakers: 56 # For Valentini, 28 or 56 speaker dataset. Does nothing if name is "custom"
+  root_folder: /local/datasets/Valentini # Root folder of the Valentini dataset. Only used if dataset_name is "valentini"
+  n_speakers: 56 # For Valentini, 28 or 56 speaker dataset. Does nothing if dataset_name is "custom"
   file_extension: '.wav' # Extension of audio files. Valentini dataset uses .wav
 
   # For the following parameters, leave empty to include all samples.
@@ -34,17 +34,17 @@ dataset:
   num_validation_samples: 100 # N° of samples or fraction of training set to include in validation set.
   num_test_samples:  # N° of samples or fraction of test set to include in test set
   shuffle: True # If True, training dataset is shuffled each epoch
-  random_seed: 42 # Random seed used for sampling. If left empty, sampling is not seeded.
+  random_seed: 42 # Required. Seed used to split the training/validation sets and to sample clips, including the quantization set.
 
   # The following parameters are to be used for custom datasets. 
-  # You can leave them empty if "name" is "valentini", and the default paths will be used.
+  # You can leave them empty if dataset_name is "valentini", and the default paths will be used.
   clean_train_files_path:
   clean_test_files_path:
   noisy_train_files_path:
   noisy_test_files_path:
 
 preprocessing:
-  pipeline_type: LibrosaSpecPipeline # Do not change if unsure.
+  pipeline_type: LibrosaSpecPipeline # Only LibrosaSpecPipeline is supported.
   peak_normalize: False
   sample_rate: 16000
   n_fft: 512
@@ -64,15 +64,15 @@ training:
  optimizer_arguments: {lr: 0.001}
 
  # Training loop parameters
- loss: spec_mse # one of ["wave_mse", "wave_snr", "wave_sisnr", "spec_mse"]
+ loss: spec_mse # one of ["wave_mse", "wave_snr", "wave_sisnr", "spec_mse"]. wave_* losses require preprocessing.center: True
  batching_strategy: pad # one of ["trim", "pad"]
 
  # Dataloader parameters
- num_dataloader_workers: 4 # Should divide batch_size Set to 0 if on Windows and having issues.
- batch_size: 4 #16 # Recommend keeping it low if using `trim` batching strategy.
+ num_dataloader_workers: 4 # Should divide batch_size. Set to 0 if on Windows and having issues.
+ batch_size: 16 # Recommend keeping it low if using `trim` batching strategy.
 
  # Reference metric used for early stopping, and saving the best model produced during training
- reference_metric: pesq # One of 'train_loss', 'wave_mse', 'stoi', 'pesq', 'snr', 'si-snr'
+ reference_metric: pesq # One of 'train_loss' (waveform MSE on the validation set), 'pesq', 'stoi', 'snr', 'si-snr'
  
  # Early stopping parameter
  early_stopping: True # True/False to enable/disable
@@ -91,27 +91,26 @@ training:
  # Checkpointing and snapshotting parameters
  save_every: 2 # Saves a checkpoint and snapshot every n epochs
  snapshot_path:  # Set this to a previously saved training snapshot to resume training.
- ckpt_path: ckpts/ # Path to checkpoints, appended to general.saved_model_dir
- logs_filename: training_logs.csv # appended to general.logs_dir
+ ckpt_path: ckpts/ # Checkpoints folder, relative to the output directory
+ logs_filename: training_logs.csv # Saved in the training_logs folder of the output directory
 
  # ONNX exporting parameters
  opset_version: 17
 
 evaluation:
-  logs_path: eval_logs/ # Path to evaluation logs, appended to general.logs_dir
-  device: "cuda:0" # Only used when evaluating torch models.
+  logs_path: eval_logs/ # Evaluation logs folder, relative to the output directory
+  device: "cuda:0" # Only used when evaluating PyTorch models.
   # If evaluating models with a fixed sequence length axis length, set the following parameter
   # to the length of the axis. E.g. if input shape is [1, 257, 20], set fixed_sequence_length to 20.
   # If evaluating models with a dynamic sequence length axis, leave empty.
   fixed_sequence_length: 
 
-  # NOTE: Params for ST AI runner will be here
-
 quantization:
+  quantization_type: PTQ # Only post-training quantization (PTQ) is supported
+
   # N° of samples or fraction of training set to include in quantization set.
   # Leave empty to use the whole training set.
   num_quantization_samples: 100
-  random_seed: 
 
   # Use the following parameters if using a quantization set different from the training set.
   # If left empty, the noisy files from the training dataset specified in the dataset section will be used.
@@ -122,6 +121,7 @@ quantization:
   # E.g, if the dynamic input shape model has input shape[?, 257, ?] 
   # The static shape model will have input shape [1, 257, 40] 
   # if static_sequence_length is 40. 
+  # For deployment, set it to deployment.frames_per_patch + 2 * deployment.lookahead_frames.
   static_sequence_length: 40 
   static_axis_name: "seq_len"
   
@@ -138,18 +138,18 @@ tools:
   stedgeai:
     optimization: balanced
     on_cloud: True
-    path_to_stedgeai: C:/ST/STEdgeAI/<x.y>/Utilities/windows/stedgeai.exe
-  path_to_cubeIDE: C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE/stm32cubeide.exe
+    path_to_stedgeai: C:/ST/STEdgeAI/4.1/Utilities/windows/stedgeai.exe
+  path_to_cubeIDE: C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/stm32cubeide.exe
 
 benchmarking:
   board: STM32N6570-DK
   
 mlflow:
-  uri: ./pt/src/experiment_outputs/mlruns
+  uri: ./experiment_outputs/mlruns
 
 hydra:
   run:
-    dir: ./pt/src/experiment_outputs/${now:%Y_%m_%d_%H_%M_%S}
+    dir: ./experiment_outputs/${now:%Y_%m_%d_%H_%M_%S}
   
 
 

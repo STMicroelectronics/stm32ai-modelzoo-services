@@ -9,12 +9,15 @@
 
 from pathlib import Path
 import onnx
+from common.utils.cfg_utils import get_full_model_path
 from onnxruntime.quantization import quantize_static, CalibrationMethod, QuantFormat, QuantType
 from speech_enhancement.pt.src.quantization import DataLoaderDataReader
 from onnxruntime.quantization.shape_inference import quant_pre_process
 from onnxruntime.tools.onnx_model_utils import fix_output_shapes, make_dim_param_fixed
 from common.quantization import define_extra_options
 from onnxruntime import InferenceSession
+from common.utils import get_full_model_path
+
 
 class SEONNXPTQQuantizer:
     '''Post-training quantizer for ONNX speech enhancement models.
@@ -138,7 +141,11 @@ class SEONNXPTQQuantizer:
                              param_name=self.cfg.quantization.static_axis_name,
                              value=self.cfg.quantization.static_sequence_length)
         fix_output_shapes(quant_model)
+        onnx_model_path = get_full_model_path(cfg=self.cfg,
+                                                output_extension="onnx",
+                                                action="quantization")
         onnx.save(quant_model, quantized_static_model_path)
+        onnx.save(quant_model, onnx_model_path)
 
         print("[INFO] Successfully converted quantized model to static input shape")
 
