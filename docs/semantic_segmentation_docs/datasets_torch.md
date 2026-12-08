@@ -27,7 +27,7 @@ datasets/coco/
         └── val2017/
 ```
 
-Configure `dataset_name: cocostuff` and `num_classes: 171`. The supplied [STDC training config](../../semantic_segmentation/config_file_examples_pt/stdc/training_config.yaml) and [BiSeNetV2 training config](../../semantic_segmentation/config_file_examples_pt/bisenet/training_config.yaml) use this dataset.
+Configure `dataset_name: cocostuff` and `num_classes: 171`. The supplied [STDC training config](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/training_config.yaml) and [BiSeNetV2 training config](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/bisenet/training_config.yaml) use this dataset.
 
 ### COCO-Stuff person/background
 

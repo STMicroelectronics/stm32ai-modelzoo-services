@@ -17,11 +17,13 @@ See the [models guide](models.md) for the AED models available in the ST Edge AI
 The STM32 C application runs on one of the following STMicroelectronics evaluation boards:
 
 - [B-U585I-IOT02A](https://www.st.com/en/evaluation-tools/b-u585i-iot02a.html), with the [STM32U5 application](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/application_code/sensing/STM32U5/README.md). This is the same application code used to deploy Human Activity Recognition models.
-- [STM32N6570-DK](https://www.st.com/en/evaluation-tools/stm32n6570-dk.html), with the [STM32N6 application](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/tree/main/application_code/audio/STM32N6).
-- [NUCLEO-U3C5ZI-Q](https://www.st.com/en/evaluation-tools/nucleo-u3c5zi-q.html), with the [STM32U3 application](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/tree/main/application_code/audio/STM32U3).
-- STM32H7P5I-DK, with the [STM32H7P application](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/tree/main/application_code/audio/STM32H7P).
+- [STM32N6570-DK](https://www.st.com/en/evaluation-tools/stm32n6570-dk.html), with the [STM32N6 application](https://github.com/STMicroelectronics/STM32N6-GettingStarted-Audio).
+- [NUCLEO-U3C5ZI-Q](https://www.st.com/en/evaluation-tools/nucleo-u3c5zi-q.html), with the [STM32U3 application](https://github.com/STMicroelectronics/STM32U3-GettingStarted-AudioEventDetection).
+- STM32H7P5I-DK, with the [STM32H7P application](https://github.com/STMicroelectronics/STM32H7P-GettingStarted-AudioEventDetection/).
 
 The current version of the application code only supports the digital microphone on the B-U585I-IOT02A and STM32N6570-DK boards, the onboard MP23DB01HP MEMS microphone on the STM32H7P5I-DK, and the [X-NUCLEO-IKS02A1](https://www.st.com/en/evaluation-tools/x-nucleo-iks02a1.html) expansion board on the NUCLEO-U3C5ZI-Q.
+
+See the [application code README](../../application_code/README.md), or consult the individual READMEs in each submodule for more information.
 
 ### 1.2 Software requirements
 
@@ -282,7 +284,7 @@ deployment:
 
 ### 2.7 Specific instructions for STM32H7P5I-DK
 
-Unlike the other boards, the [STM32H7P application](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/tree/main/application_code/audio/STM32H7P) is not built with STM32CubeIDE. It is configured and built with CMake and Ninja, then flashed with STM32CubeProgrammer. The model zoo generates the model with STEdgeAI Core for the Neural-ART accelerator, copies the generated files into the application, builds it, and flashes the board automatically, but the following requirements apply:
+Unlike the other boards, the [STM32H7P application](https://github.com/STMicroelectronics/STM32H7P-GettingStarted-AudioEventDetection/) is not built with STM32CubeIDE. It is configured and built with CMake and Ninja, then flashed with STM32CubeProgrammer. The model zoo generates the model with STEdgeAI Core for the Neural-ART accelerator, copies the generated files into the application, builds it, and flashes the board automatically, but the following requirements apply:
 
 - **Local STEdgeAI Core only**: `tools.stedgeai.on_cloud` must be set to False, and `tools.stedgeai.path_to_stedgeai` must point to a local installation of [STEdgeAI Core](https://www.st.com/en/development-tools/stedgeai-core.html). The application was developed with STEdgeAI Core 4.1.0.
 - **Build and flashing tools**: the following tools must be available, otherwise deployment stops with an error listing the missing tools:
@@ -380,7 +382,7 @@ The output display may look slightly different depending on the C application us
 
 Each line in the Tera Term terminal shows the output of one inference from the live data. Inference is run once each second. The `signal` label shows the signal index or number, `class` shows the label of the detected class, and `dist` shows the probability distribution of the confidence of the signal to belong to any given class, with classes sorted in alphabetical order.
 
-On the STM32H7P5I-DK, the output is different. Audio is acquired in windows of 960 ms, and inference only runs when the input signal is loud enough to exceed the application's silence threshold. The console periodically displays the CPU load of the preprocessing and of the inference, and prints a line such as `"dog" (93 %) detected after 37 s` each time a class is detected. Sending any character in the serial terminal stops the processing and displays a summary of the preprocessing and inference timings. Press the [RESET] button to restart the application. See the [STM32H7P application overview](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/application_code/audio/STM32H7P/doc/Application-Overview.md) for an example of the output.
+On the STM32H7P5I-DK, the output is different. Audio is acquired in windows of 960 ms, and inference only runs when the input signal is loud enough to exceed the application's silence threshold. The console periodically displays the CPU load of the preprocessing and of the inference, and prints a line such as `"dog" (93 %) detected after 37 s` each time a class is detected. Sending any character in the serial terminal stops the processing and displays a summary of the preprocessing and inference timings. Press the [RESET] button to restart the application. See the [STM32H7P application overview](https://github.com/STMicroelectronics/STM32H7P-GettingStarted-AudioEventDetection/blob/main/doc/Application-Overview.md) for an example of the output.
 
 ## 6. Restrictions
 

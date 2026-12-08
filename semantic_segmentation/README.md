@@ -6,7 +6,7 @@ This page takes you from dataset configuration to training, evaluation, and quan
 
 ## Before you start
 
-1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up your Python environment as described in [Getting started](../getting_started.md).
 2. Run commands from the `semantic_segmentation/` folder:
 
    ```bash
@@ -19,7 +19,7 @@ This page takes you from dataset configuration to training, evaluation, and quan
 
 | | TensorFlow | PyTorch |
 |:--|:--|:--|
-| Example configurations | [config_file_examples/](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples) | [STDC](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/) and [BiSeNetV2](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/config_file_examples_pt/bisenet/) |
+| Example configurations | [config_file_examples/](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples) | [STDC](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/) and [BiSeNetV2](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/bisenet/) |
 | Full user configuration | [user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/user_config.yaml) | Use the model-specific examples in `config_file_examples_pt/` |
 | Model families | DeepLabV3 | STDCv1, decomposed STDCv1, BiSeNetV2 |
 | `model_name` examples | `st_deeplabv3_mnv2_a050_s16_asppv2` | `stdcv1_pt`, `st_stdcv1_decomposed_pt`, `bisenetv2_pt` |
@@ -146,13 +146,13 @@ See the prediction, benchmarking, and deployment guides for those services.
 ```{toctree}
 :maxdepth: 1
 
-Models <semantic_segmentation/models>
-Datasets <semantic_segmentation/datasets>
-Training <semantic_segmentation/training>
-Data Augmentation <semantic_segmentation/data_augmentation>
-Evaluation <semantic_segmentation/evaluation>
-Quantization <semantic_segmentation/quantization>
-Benchmarking <semantic_segmentation/benchmarking>
-Prediction <semantic_segmentation/prediction>
-Deployment <semantic_segmentation/deployment>
+Models <../docs/semantic_segmentation_docs/models>
+Datasets <../docs/semantic_segmentation_docs/datasets>
+Training <../docs/semantic_segmentation_docs/training>
+Data Augmentation <../docs/semantic_segmentation_docs/data_augmentation>
+Evaluation <../docs/semantic_segmentation_docs/evaluation>
+Quantization <../docs/semantic_segmentation_docs/quantization>
+Benchmarking <../docs/semantic_segmentation_docs/benchmarking>
+Prediction <../docs/semantic_segmentation_docs/prediction>
+Deployment <../docs/semantic_segmentation_docs/deployment>
 ```

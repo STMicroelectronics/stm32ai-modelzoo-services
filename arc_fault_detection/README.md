@@ -4,7 +4,7 @@ Arc Fault Detection (AFD) classifies electrical waveforms as normal or arc event
 
 ## Before you start
 
-1. Set up the Python environment described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up the Python environment described in [Getting started](../getting_started.md).
 2. Run the commands below from the `arc_fault_detection` directory:
 
    ```bash
@@ -38,7 +38,7 @@ Without these options, the script uses `user_config.yaml`. Hydra creates an expe
 
 Use headerless CSV files with one waveform per row and a final integer class label (`0` for normal, `1` for arc) for training, validation, testing, and calibration. Prediction CSVs contain waveform columns only. Set `dataset.dataset_name: afd_test_bench`, including for your own data, and provide matching `class_names`.
 
-The reference configuration points to CSVs in `datasets/afd_test_bench/`. If they are not extracted, the loader can extract them from the adjacent `datasets/afd_test_bench.zip`. See the [dataset guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/arc_fault_detection_docs/datasets.md) and [dataset preparation tutorial](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/tutorials/how_to_prepare_my_own_afd_dataset.md) for waveform length, grouping, and split requirements.
+The reference configuration points to CSVs in `datasets/afd_test_bench/`. If they are not extracted, the loader can extract them from the adjacent `datasets/afd_test_bench.zip`. See the [dataset guide](../docs/arc_fault_detection_docs/datasets.md) and [dataset preparation tutorial](../docs/tutorials/how_to_prepare_my_own_afd_dataset.md) for waveform length, grouping, and split requirements.
 
 ## 1. Train a model
 
@@ -59,7 +59,7 @@ preprocessing:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name training_config.yaml
 ```
 
-The trained Keras models are saved in the run's `saved_models/` directory. See the [training guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/arc_fault_detection_docs/training.md) for configuration and checkpoint options.
+The trained Keras models are saved in the run's `saved_models/` directory. See the [training guide](../docs/arc_fault_detection_docs/training.md) for configuration and checkpoint options.
 
 ## 2. Evaluate a model
 
@@ -69,7 +69,7 @@ Start from [evaluation_config.yaml](https://github.com/STMicroelectronics/stm32a
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name evaluation_config.yaml
 ```
 
-Accuracy and confusion matrices are recorded in the experiment output. The [evaluation guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/arc_fault_detection_docs/evaluation.md) also describes evaluation on a supported STM32H7P target.
+Accuracy and confusion matrices are recorded in the experiment output. The [evaluation guide](../docs/arc_fault_detection_docs/evaluation.md) also describes evaluation on a supported STM32H7P target.
 
 ## 3. Quantize a model
 
@@ -79,7 +79,7 @@ Start from [quantization_config.yaml](https://github.com/STMicroelectronics/stm3
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name quantization_config.yaml
 ```
 
-The result is written under the run's `quantized_models/` directory. Compare it with the float model using the [quantization-accuracy tutorial](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/tutorials/how_to_compare_the_accuracy_after_quantization_of_my_model_afd.md).
+The result is written under the run's `quantized_models/` directory. Compare it with the float model using the [quantization-accuracy tutorial](../docs/tutorials/how_to_compare_the_accuracy_after_quantization_of_my_model_afd.md).
 
 ## 4. Run several steps at once
 
@@ -109,16 +109,16 @@ In chained mode names, `t` = training, `e` = evaluation, `q` = quantization, and
 | `chain_qb` | Quantize and benchmark |
 | `chain_eqeb` | Evaluate float, quantize, evaluate quantized, and benchmark |
 
-See the [benchmarking](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/arc_fault_detection_docs/benchmarking.md) and [prediction](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/arc_fault_detection_docs/prediction.md) guides for the remaining standalone services. This use case does not implement a `deployment` operation mode; benchmarking and on-target evaluation are not automated application deployment.
+See the [benchmarking](../docs/arc_fault_detection_docs/benchmarking.md) and [prediction](../docs/arc_fault_detection_docs/prediction.md) guides for the remaining standalone services. This use case does not implement a `deployment` operation mode; benchmarking and on-target evaluation are not automated application deployment.
 
 ```{toctree}
 :maxdepth: 1
 
-Models <arc_fault_detection/models>
-Training <arc_fault_detection/training>
-Evaluation <arc_fault_detection/evaluation>
-Quantization <arc_fault_detection/quantization>
-Benchmarking <arc_fault_detection/benchmarking>
-Prediction <arc_fault_detection/prediction>
-Datasets <arc_fault_detection/datasets>
+Models <../docs/arc_fault_detection_docs/models>
+Training <../docs/arc_fault_detection_docs/training>
+Evaluation <../docs/arc_fault_detection_docs/evaluation>
+Quantization <../docs/arc_fault_detection_docs/quantization>
+Benchmarking <../docs/arc_fault_detection_docs/benchmarking>
+Prediction <../docs/arc_fault_detection_docs/prediction>
+Datasets <../docs/arc_fault_detection_docs/datasets>
 ```

@@ -30,10 +30,11 @@ The most important parts to define are:
 
 ```yaml
 # user_config.yaml
-
 model:
-   model_path: ../../stm32ai-modelzoo/image_classification/mobilenetv1/ST_pretrainedmodel_public_dataset/food101/mobilenetv1_a050_224_fft/mobilenetv1_a050_224_fft.keras
-   
+  model_name: mobilenetv1_a050_224 # Select our model architecture
+  input_shape: (224, 224, 3) # input size  
+  model_precision: <model-precision> # float32
+
 operation_mode: chain_eqe
 
 dataset:

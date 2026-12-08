@@ -4,7 +4,7 @@
 
 This tutorial demonstrates how to use the `prediction` service to use the `Xinet_picasso_muse_a75_160` model to generate images with picasso's "La muse" artistic style .
 
-To get started, you will need to update the [user_config.yaml](../../neural_style_transfer/user_config.yaml) file, which specifies the parameters and configuration options for the services that you want to use. Each section of the [user_config.yaml](../../neural_style_transfer/user_config.yaml) file is explained in detail in the following sections.
+To get started, you will need to update the [user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/neural_style_transfer/user_config.yaml) file, which specifies the parameters and configuration options for the services that you want to use. Each section of the [user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/neural_style_transfer/user_config.yaml) file is explained in detail in the following sections.
 
 ## 2. Choose the operation mode
 
@@ -119,12 +119,12 @@ mlflow:
 
 ## 9. Run the prediction operation
 
-If you choose to modify the [user_config.yaml](../../neural_style_transfer/user_config.yaml) you can evaluate the model by running the following command from the UC folder:
+If you choose to modify the [user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/neural_style_transfer/user_config.yaml) you can evaluate the model by running the following command from the UC folder:
 
 ```bash
 python stm32ai_main.py
 ```
-If you chose to update the [prediction_config.yaml](../../neural_style_transfer/config_file_examples/prediction_config.yaml) and use it then run the following command from the UC folder:
+If you chose to update the [prediction_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/neural_style_transfer/config_file_examples/prediction_config.yaml) and use it then run the following command from the UC folder:
 
 ```bash
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name prediction_config.yaml

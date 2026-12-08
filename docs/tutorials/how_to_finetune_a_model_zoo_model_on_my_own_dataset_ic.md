@@ -4,7 +4,7 @@ With ST Model Zoo, you can easily pick an already pretrained model and finetune 
 
 ## Pick a pretrained model
 
-A choice of model architectures pretrained on multiple datasets can be found [here](https://github.com/STMicroelectronics/stm32ai-modelzoo/tree/main/image_classification).
+A choice of model architectures pretrained on multiple datasets can be found in [ST Edge AI Model Explorer](https://edgeai.st.com/model-explorer/models).
 For the model you would like to based on, you can find it's input size and performances on various benchmarks. 
 
 ## Operation modes:

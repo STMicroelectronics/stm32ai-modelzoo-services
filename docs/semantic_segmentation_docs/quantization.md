@@ -5,7 +5,7 @@ Semantic Segmentation quantization supports TensorFlow/Keras and PyTorch models.
 
 For the shared quantization workflow follow the [STM32 model quantization guide](../common/quantization.md).
 
-For advanced ONNX modes—including tensor inspection, mixed-precision quantization, calibration dataset search, and Qmn/AdaQuant—see the [advanced ONNX quantization guide](../common/advanced_onnx_quantization.md).
+For advanced ONNX modes—including tensor inspection, mixed-precision quantization, calibration dataset search, and Qmn/AdaQuant—see the [advanced ONNX quantization guide](../common/advanced_quantization.md).
 
 
 Semantic Segmentation YAML examples are available in the public repository:

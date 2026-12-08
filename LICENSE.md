@@ -5,7 +5,7 @@
 |:---------                            |:-------              |:----------|
 | api                                  | [Apache License 2.0](./api/LICENSE.md) | STMicroelectronics |
 | common                               | [Apache License 2.0](./common/LICENSE.md) | STMicroelectronics |
-| tutorial                             | [Apache License 2.0](./tutorials/LICENSE.md)                 | STMicroelectronics |
+
 
 Software BOM for STM32 use cases: 
 * [image_classification](./image_classification/LICENSE.md)

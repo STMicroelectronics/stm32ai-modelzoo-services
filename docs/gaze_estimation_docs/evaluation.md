@@ -6,13 +6,13 @@ The evaluation service is designed to be fast, efficient, and accurate, making i
 
 ## 1. Configure the YAML file
 
-To use this service and achieve your goals, you can use the [user_config.yaml](../../gaze_estimation/user_config.yaml) or directly update the [evaluation_config.yaml](../../gaze_estimation/config_file_examples_pt/evaluation_config.yaml) file and use it. This file provides an example of how to configure the evaluation service to meet your specific needs.
+To use this service and achieve your goals, you can use the [user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/user_config_pt.yaml) or directly update the [evaluation_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/config_file_examples_pt/evaluation_config.yaml) file and use it. This file provides an example of how to configure the evaluation service to meet your specific needs.
 
 Alternatively, you can follow the tutorial below, which shows how to evaluate your pre-trained gaze estimation model using our evaluation service.
 
 ### 1.1 Set the model and operation mode
 
-As mentioned previously, all the sections of the YAML file must be set in accordance with this **[evaluation_config.yaml](../../gaze_estimation/config_file_examples_pt/evaluation_config.yaml)**.
+As mentioned previously, all the sections of the YAML file must be set in accordance with this **[evaluation_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/config_file_examples_pt/evaluation_config.yaml)**.
 In particular, `operation_mode` should be set to evaluation and the `evaluation` section should be filled as in the following example: 
 
 ```yaml
@@ -109,12 +109,12 @@ mlflow:
 
 ## 2. Evaluate your model
 
-If you chose to modify the [user_config.yaml](../../gaze_estimation/user_config.yaml), you can evaluate the model by running the following command from the UC folder:
+If you chose to modify the [user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/user_config_pt.yaml), you can evaluate the model by running the following command from the UC folder:
 
 ```bash
 python stm32ai_main.py
 ```
-If you chose to update the [evaluation_config.yaml](../../gaze_estimation/config_file_examples_pt/evaluation_config.yaml) and use it, then run the following command from the UC folder:
+If you chose to update the [evaluation_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/config_file_examples_pt/evaluation_config.yaml) and use it, then run the following command from the UC folder:
 
 ```bash
 python stm32ai_main.py --config-path ./config_file_examples_pt/ --config-name evaluation_config.yaml
@@ -140,13 +140,13 @@ Metrics are pooled over the evaluated samples. In particular, selecting person-s
 If you want to run multiple steps in one launch, you can use chained services.
 
 
-The **[chain_eqe](../../gaze_estimation/config_file_examples_pt/chain_eqe_config.yaml)** service runs quantization first, then evaluates the generated quantized model.
+The **[chain_eqe](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/config_file_examples_pt/chain_eqe_config.yaml)** service runs quantization first, then evaluates the generated quantized model.
 
 ```bash
 python stm32ai_main.py --config-path ./config_file_examples_pt/ --config-name chain_eqe_config.yaml
 ```
 
-The **[chain_eqeb](../../gaze_estimation/config_file_examples_pt/chain_eqeb_config.yaml)** service runs quantization, evaluation, and then benchmarking in one flow.
+The **[chain_eqeb](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/config_file_examples_pt/chain_eqeb_config.yaml)** service runs quantization, evaluation, and then benchmarking in one flow.
 
 ```bash
 python stm32ai_main.py --config-path ./config_file_examples_pt/ --config-name chain_eqeb_config.yaml

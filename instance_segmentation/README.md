@@ -6,7 +6,7 @@ This page takes you from a quantized model to predictions on your images, a benc
 
 ## Before you start
 
-1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up your Python environment as described in [Getting started](../getting_started.md).
 2. Run all commands from the `instance_segmentation/` folder:
 
    ```bash
@@ -17,7 +17,7 @@ This page takes you from a quantized model to predictions on your images, a benc
    - By name (`model_name`): pretrained models are loaded by name, and you can browse them in the [ST Edge AI Model Explorer](https://edgeai.st.com/model-explorer/models).
    - By file (`model_path`): a local path or an `http(s)` URL. `model_name` and `model_path` cannot be used together.
 
-The available models are listed in the [Models guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/instance_segmentation_docs/models.md).
+The available models are listed in the [Models guide](../docs/instance_segmentation_docs/models.md).
 
 ### How a run works
 
@@ -51,7 +51,7 @@ dataset:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name prediction_config.yaml
 ```
 
-The annotated images are saved in `experiments_outputs/<date_time>/predictions/`. See the [Prediction guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/instance_segmentation_docs/prediction.md) for the preprocessing and postprocessing options.
+The annotated images are saved in `experiments_outputs/<date_time>/predictions/`. See the [Prediction guide](../docs/instance_segmentation_docs/prediction.md) for the preprocessing and postprocessing options.
 
 ## 2. Benchmark a model
 
@@ -69,7 +69,7 @@ benchmarking:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name benchmarking_config.yaml
 ```
 
-See the [Benchmarking guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/instance_segmentation_docs/benchmarking.md) for the tools and the results.
+See the [Benchmarking guide](../docs/instance_segmentation_docs/benchmarking.md) for the tools and the results.
 
 ## 3. Deploy a model
 
@@ -91,7 +91,7 @@ deployment:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name deployment_n6_yolov8n_seg_config.yaml
 ```
 
-Set the board in dev boot mode first. The [Deployment guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/instance_segmentation_docs/deployment.md) links to the full STM32N6 procedure.
+Set the board in dev boot mode first. The [Deployment guide](../docs/instance_segmentation_docs/deployment.md) links to the full STM32N6 procedure.
 
 ## Operation modes
 
@@ -112,8 +112,8 @@ Ready-to-use YAML examples are available in [config_file_examples/](https://gith
 ```{toctree}
 :maxdepth: 1
 
-Models <instance_segmentation/models>
-Prediction <instance_segmentation/prediction>
-Benchmarking <instance_segmentation/benchmarking>
-Deployment <instance_segmentation/deployment>
+Models <../docs/instance_segmentation_docs/models>
+Prediction <../docs/instance_segmentation_docs/prediction>
+Benchmarking <../docs/instance_segmentation_docs/benchmarking>
+Deployment <../docs/instance_segmentation_docs/deployment>
 ```

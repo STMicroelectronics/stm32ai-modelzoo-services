@@ -78,8 +78,9 @@ def _process_mode(cfg: DictConfig = None) -> None:
                                           model_dir=saved_model_dir, 
                                           model=model)
 
-    # Creates dataloaders
-    dataloaders = get_dataloaders(cfg=cfg)
+    # Creates dataloaders (not needed for benchmarking and deployment)
+    if mode not in ['benchmarking', 'deployment']:
+        dataloaders = get_dataloaders(cfg=cfg)
 
     # Executes Services
     if mode == 'training':

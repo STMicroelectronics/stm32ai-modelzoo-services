@@ -64,7 +64,7 @@ From the `hand_posture/` directory, run:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name training_config.yaml
 ```
 
-The run creates `experiments_outputs/<date_time>/`, including logs, plots, and saved models. From the `hand_posture/` directory, the trained model is saved as `experiments_outputs/<date_time>/saved_models/best_model.keras`. Use `python stm32ai_main.py` to run the settings in `user_config.yaml`.
+The run creates `experiments_outputs/<date_time>/`, including logs, plots, and saved models. From the `hand_posture/` directory, the trained model is saved as `experiments_outputs/<date_time>/saved_models/best_model.keras`. Use `python stm32ai_main.py` to run the settings in [`user_config.yaml`](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/hand_posture/user_config.yaml).
 
 ## 4. Review results and continue training
 

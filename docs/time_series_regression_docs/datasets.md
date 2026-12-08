@@ -715,7 +715,7 @@ consumed by the pretrained Electric Motor Temperature (PMSM) models published in
 | Property | Value |
 |---|---|
 | Source | [Kaggle: Electric Motor Temperature](https://www.kaggle.com/datasets/wkirgsn/electric-motor-temperature) |
-| Reference paper | W. Kirchgässner, O. Wallscheid, J. Böcker, *"Estimating electric motor temperatures with deep residual machine learning"*, IEEE Trans. Power Electron., 36(7):7480–7494, 2021. [doi:10.1109/TPEL.2020.3045596](https://doi.org/10.1109/TPEL.2020.3045596) |
+| Reference paper | W. Kirchgässner, O. Wallscheid, J. Böcker, *"Estimating electric motor temperatures with deep residual machine learning"*, IEEE Trans. Power Electron., 36(7):7480–7488, 2021. [doi:10.1109/TPEL.2020.3045596](https://doi.org/10.1109/TPEL.2020.3045596) |
 | License | CC0 1.0 Public Domain |
 | Raw file | `measures_v2.csv` — 40 drive profiles recorded on a PMSM testbench, sampled at 2 Hz |
 

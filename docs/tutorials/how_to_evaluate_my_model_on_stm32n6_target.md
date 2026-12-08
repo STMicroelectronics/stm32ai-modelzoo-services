@@ -52,7 +52,7 @@ A few configurations are required. Below is an example following a standard inst
         "cubeide_path": "C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE"
 }
 ```
-Please refer to the [STEdgeAI Core getting started guide](https://stedgeai-dc.st.com/assets/embedded-docs/stneuralart_getting_started.html#ref_tools_config_n6l_json) for more information on the setup.
+Please refer to the [STEdgeAI Core getting started guide](https://dev.st.com/edge-ai-docs/st-edge-ai-core/4.1.0/en/docs/user-manual/core-neural-art-getting-started.html#ref-tools-config-n6l-json) for more information on the setup.
 
 
 ## Before launching the script
@@ -66,7 +66,7 @@ Below are the main parameters to set.
 * `operation_mode` must be set to `evaluation`.
 
 **`evaluation` section:**
-* `profile`: relates to the `user_neuralart.json` file that defines memory mapping and compiler options. `default` is a good default. See [this article](https://stedgeai-dc.st.com/assets/embedded-docs/stneuralart_neural_art_compiler.html#ref_built_in_tool_profiles) for details.
+* `profile`: relates to the `user_neuralart.json` file that defines memory mapping and compiler options. `default` is a good default. See the [built-in Neural-ART compiler profiles](https://dev.st.com/edge-ai-docs/st-edge-ai-core/4.1.0/en/docs/user-manual/core-neural-art-compiler.html#ref-built-in-tool-profiles) for details.
 * `input_type`: the input data type entering the model (`uint8`, `int8`, or `float32`). Camera pipelines typically output `uint8`; audio pipelines may use `int8` or `float32`.
 * `output_type`: the output data type expected by the post-processing step.
 * `input_chpos`: input data layout — `chlast` (NHWC) for standard camera `.tflite`/`.onnx` models; `chfirst` (NCHW) for models that expect channel-first input.
@@ -81,7 +81,7 @@ Below are the main parameters to set.
 **`preprocessing` section:**
 * Must match the preprocessing configuration used during training.
 
-Please refer to the online documentation on [I/O data type or layout changes](https://stedgeai-dc.st.com/assets/embedded-docs/how_to_change_io_data_type_format.html) for more information.
+Please refer to the online documentation on [I/O data type or layout changes](https://dev.st.com/edge-ai-docs/st-edge-ai-core/4.1.0/en/docs/user-manual/core-io-data-type-layout.html) for more information.
 
 **`tools` section:**
 * `path_to_stedgeai`: path to the STEdgeAI Core executable.

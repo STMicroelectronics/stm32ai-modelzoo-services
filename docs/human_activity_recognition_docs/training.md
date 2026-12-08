@@ -53,7 +53,7 @@ From the `human_activity_recognition/` directory, run:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name training_config.yaml
 ```
 
-To run `user_config.yaml`, use `python stm32ai_main.py`. The trained model, logs, and plots are written under `experiments_outputs/<date_time>/`.
+To run [`user_config.yaml`](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/human_activity_recognition/user_config.yaml), use `python stm32ai_main.py`. The trained model, logs, and plots are written under `experiments_outputs/<date_time>/`.
 
 ## 4. Review results and continue training
 

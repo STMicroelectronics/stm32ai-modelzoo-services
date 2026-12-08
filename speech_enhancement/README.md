@@ -6,7 +6,7 @@ This page takes you from a dataset to a trained, quantized, and evaluated model 
 
 ## Before you start
 
-1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up your Python environment as described in [Getting started](../getting_started.md).
 2. Run all commands from the `speech_enhancement/` folder:
 
    ```bash
@@ -29,7 +29,7 @@ This page takes you from a dataset to a trained, quantized, and evaluated model 
 
 The `preprocessing` section must be identical for training, evaluation, quantization, and deployment of a given model. Each pretrained model of the ST Edge AI Model Explorer comes with the configuration file used to train it, from which you can copy this section.
 
-The available models and how to select them are listed in the [Models guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/speech_enhancement_docs/models.md).
+The available models and how to select them are listed in the [Models guide](../docs/speech_enhancement_docs/models.md).
 
 ### How a run works
 
@@ -58,7 +58,7 @@ Download the dataset from [https://datashare.ed.ac.uk/handle/10283/2791](https:/
 
 `num_validation_samples` (default `100`) samples of the training set are used for validation. The test set is used for evaluation. In the Valentini dataset, the noisy test clips have a slightly higher SNR than the training clips, so test metrics are better than validation metrics.
 
-For your own dataset, set `dataset_name: custom` and the `clean_train_files_path`, `noisy_train_files_path`, `clean_test_files_path`, and `noisy_test_files_path` attributes; see the [Datasets guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/speech_enhancement_docs/datasets.md).
+For your own dataset, set `dataset_name: custom` and the `clean_train_files_path`, `noisy_train_files_path`, `clean_test_files_path`, and `noisy_test_files_path` attributes; see the [Datasets guide](../docs/speech_enhancement_docs/datasets.md).
 
 ## 1. Train a model
 
@@ -85,7 +85,7 @@ python stm32ai_main.py --config-path ./config_file_examples/ --config-name train
 
 The model that obtained the best `training.reference_metric` (PESQ in the example) on the validation set is saved as `experiment_outputs/<date_time>/saved_models/best_trained_model.onnx`, and its weights as a `.pth` state dict in the same folder. To start training from existing weights, set `model.model_path` to a `.pt`, `.pth`, or `.pth.tar` checkpoint. On Windows, if training crashes, set `training.num_dataloader_workers` to `0`.
 
-More options, such as model architectures, losses, regularization, resuming a training, and custom models, are described in the [Training guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/speech_enhancement_docs/training.md).
+More options, such as model architectures, losses, regularization, resuming a training, and custom models, are described in the [Training guide](../docs/speech_enhancement_docs/training.md).
 
 ## 2. Evaluate a model
 
@@ -106,7 +106,7 @@ To evaluate a PyTorch checkpoint (`.pt`, `.pth`, or `.pth.tar`), set `model_path
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name evaluation_config.yaml
 ```
 
-The average PESQ, STOI, MSE, SNR, and SI-SNR on the test set are written to `stm32ai_main.log` and to `experiment_outputs/<date_time>/eval_logs/metrics_dict.json`, and the metrics of each clip to `detailed_metrics.csv`. Evaluate models with a dynamic input shape: with a static input shape, clips are trimmed or padded to the sequence length set in `evaluation.fixed_sequence_length`, which can skew the results. See the [Evaluation guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/speech_enhancement_docs/evaluation.md).
+The average PESQ, STOI, MSE, SNR, and SI-SNR on the test set are written to `stm32ai_main.log` and to `experiment_outputs/<date_time>/eval_logs/metrics_dict.json`, and the metrics of each clip to `detailed_metrics.csv`. Evaluate models with a dynamic input shape: with a static input shape, clips are trimmed or padded to the sequence length set in `evaluation.fixed_sequence_length`, which can skew the results. See the [Evaluation guide](../docs/speech_enhancement_docs/evaluation.md).
 
 ## 3. Quantize a model
 
@@ -128,7 +128,7 @@ Two int8 QDQ models are saved to `experiment_outputs/<date_time>/saved_models/`:
 - `quantized_model_int8.onnx` has a dynamic input shape. Use it for evaluation.
 - `quantized_model_int8_static.onnx` has the static input shape (1, n_fft // 2 + 1, `quantization.static_sequence_length`). Use it for benchmarking and deployment. A copy is also saved to `quantized_models/`.
 
-For deployment, `static_sequence_length` must be equal to `deployment.frames_per_patch + 2 * deployment.lookahead_frames` (`40` = 30 + 2 × 5 in the examples). More options are described in the [Quantization guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/speech_enhancement_docs/quantization.md).
+For deployment, `static_sequence_length` must be equal to `deployment.frames_per_patch + 2 * deployment.lookahead_frames` (`40` = 30 + 2 × 5 in the examples). More options are described in the [Quantization guide](../docs/speech_enhancement_docs/quantization.md).
 
 ## 4. Run several steps at once
 
@@ -158,17 +158,17 @@ The `operation_mode` attribute defines the service you want to run. In the names
 | `chain_eqeb`             | Sequentially: evaluation of a float model,  quantization, evaluation of quantized model, benchmarking of quantized model |
 | `chain_qd`               | Sequentially: quantization of a float model, deployment of quantized model |
 
-See the [Benchmarking](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/speech_enhancement_docs/benchmarking.md) and [Deployment](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/speech_enhancement_docs/deployment.md) guides for the other services. Speech enhancement models can be deployed on the STM32N6570-DK board.
+See the [Benchmarking](../docs/speech_enhancement_docs/benchmarking.md) and [Deployment](../docs/speech_enhancement_docs/deployment.md) guides for the other services. Speech enhancement models can be deployed on the STM32N6570-DK board.
 
 
 ```{toctree}
 :maxdepth: 1
 
-Models <speech_enhancement/models>
-Datasets <speech_enhancement/datasets>
-Training <speech_enhancement/training>
-Evaluation <speech_enhancement/evaluation>
-Quantization <speech_enhancement/quantization>
-Benchmarking <speech_enhancement/benchmarking>
-Deployment <speech_enhancement/deployment>
+Models <../docs/speech_enhancement_docs/models>
+Datasets <../docs/speech_enhancement_docs/datasets>
+Training <../docs/speech_enhancement_docs/training>
+Evaluation <../docs/speech_enhancement_docs/evaluation>
+Quantization <../docs/speech_enhancement_docs/quantization>
+Benchmarking <../docs/speech_enhancement_docs/benchmarking>
+Deployment <../docs/speech_enhancement_docs/deployment>
 ```

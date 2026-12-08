@@ -18,7 +18,7 @@ The supplied configurations use `input_shape: [3, 224, 224]` in **channel-first*
 
 ## 2. Configure a model for training
 
-Start from a [training configuration](../../gaze_estimation/config_file_examples_pt/training_config_stresnet_micro.yaml):
+Start from a [training configuration](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/config_file_examples_pt/training_config_stresnet_micro.yaml):
 
 ```yaml
 model:

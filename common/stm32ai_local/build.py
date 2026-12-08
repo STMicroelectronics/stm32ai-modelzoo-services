@@ -540,7 +540,9 @@ def _programm_dev_board(config, series:str="", serial_number=None):
                 if series == "stm32n6":
                     mode = re.search('mode=HOTPLUG', str_args, re.IGNORECASE)
                     hardRst = re.search('-hardRst', str_args, re.IGNORECASE)
-                    str_args = str_args[:mode.start()+12] + f' sn={str(serial_number)} '+ " --extload " + path_external_loader + str_args[hardRst.end():]
+                    # Keep -hardRst: without a reset before each write, a second programmer
+                    # session fails with "failed to erase memory" on the external flash.
+                    str_args = str_args[:mode.start()+12] + f' sn={str(serial_number)} '+ " --extload " + path_external_loader + " " + str_args[hardRst.start():]
                 else:
                     str_args = str_args[:port.start()] + f'port=swd sn={str(serial_number)} ' + str_args[port.end() + 1:] + " --extload " + path_external_loader
             else:
@@ -566,7 +568,7 @@ def _programm_dev_board(config, series:str="", serial_number=None):
         mode = re.search('mode=HOTPLUG', str_args_network_data, re.IGNORECASE)
         hardRst = re.search('-hardRst', str_args_network_data, re.IGNORECASE)
 
-        str_args_network_data = str_args_network_data[:mode.start()+12] + f' sn={str(serial_number)}' + " --extload " + path_external_loader + str_args_network_data[hardRst.end():]
+        str_args_network_data = str_args_network_data[:mode.start()+12] + f' sn={str(serial_number)}' + " --extload " + path_external_loader + " " + str_args_network_data[hardRst.start():]
 
         res_code, _ = run_shell_cmd(str_args_network_data,
                     cwd=config.cwd,
@@ -587,7 +589,7 @@ def _programm_dev_board(config, series:str="", serial_number=None):
             mode = re.search('mode=HOTPLUG', str_args_ecblob, re.IGNORECASE)
             hardRst = re.search('-hardRst', str_args_ecblob, re.IGNORECASE)
 
-            str_args_ecblob = str_args_ecblob[:mode.start()+12] + f' sn={str(serial_number)}' + " --extload " + path_external_loader + str_args_ecblob[hardRst.end():]
+            str_args_ecblob = str_args_ecblob[:mode.start()+12] + f' sn={str(serial_number)}' + " --extload " + path_external_loader + " " + str_args_ecblob[hardRst.start():]
 
             res_code, _ = run_shell_cmd(str_args_ecblob,
                         cwd=config.cwd,
@@ -605,7 +607,7 @@ def _programm_dev_board(config, series:str="", serial_number=None):
         mode = re.search('mode=HOTPLUG', str_args_fsbl, re.IGNORECASE)
         hardRst = re.search('-hardRst', str_args_fsbl, re.IGNORECASE)
 
-        str_args_fsbl = str_args_fsbl[:mode.start()+12] + f' sn={str(serial_number)}' + " mode=HOTPLUG" + " --extload " + path_external_loader + str_args_fsbl[hardRst.end():]
+        str_args_fsbl = str_args_fsbl[:mode.start()+12] + f' sn={str(serial_number)}' + " mode=HOTPLUG" + " --extload " + path_external_loader + " " + str_args_fsbl[hardRst.start():]
 
         res_code, _ = run_shell_cmd(str_args_fsbl,
                     cwd=config.cwd,

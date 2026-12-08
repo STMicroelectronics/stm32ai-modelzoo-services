@@ -7,7 +7,7 @@ The ReID use case provides image models that produce feature embeddings used to 
 
 ## 1. Selecting a model
 
-Models are selected in the `model` section of the [ReID user_config.yaml](../../re_identification/user_config.yaml). You can build a model by its `model_name`, use a supported pretrained checkpoint by name, or provide a model file with `model_path`. Use one model source at a time.
+Models are selected in the `model` section of the [ReID user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/re_identification/user_config.yaml). You can build a model by its `model_name`, use a supported pretrained checkpoint by name, or provide a model file with `model_path`. Use one model source at a time.
 
 The ReID model input is an RGB image. `input_shape` uses the channels-last format `(height, width, channels)`. The example configuration uses `(256, 128, 3)`; configure `preprocessing` to match the model's expected resizing, color order, and rescaling.
 

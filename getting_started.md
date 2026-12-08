@@ -2,8 +2,6 @@
 
 ## Before You Start
 
-For a detailed guide on installing and setting up the model zoo and its requirements, especially when operating behind a proxy in a corporate environment, refer to the wiki article [How to install STM32 model zoo](https://wiki.st.com/stm32mcu/index.php?title=AI:How_to_install_STM32_model_zoo).
-
 - Create an account on myST and sign in to [ST Edge AI Model Bench](https://edgeai.st.com/model-bench) to access the service.
 - Alternatively, install [STEdgeAI Core](https://www.st.com/en/development-tools/stedgeai-core.html) locally and obtain the path to the `stm32ai` executable.
 - If using a GPU, install the appropriate GPU driver. For NVIDIA GPUs, refer to the [CUDA and cuDNN installation guide](https://docs.nvidia.com/deeplearning/cudnn/install-guide/index.html). On Windows, for optimal GPU training performance, avoid using WSL. If using conda, see below for installation.
@@ -83,15 +81,15 @@ git submodule update --init --recursive
 
 This command will download all necessary submodules content, it is only needed if you plan to use deployment features.
 
-## YAML Generator
+## Config Generator UI
 
-From the repository root, run:
+To access the Config Generator UI, start its local server from the repository root:
 
 ```bash
 python run-ui.py
 ```
 
-The launcher checks that the backend and prebuilt frontend assets are available, then starts the production server. Open http://127.0.0.1:8050/st-edge-ai-model-configurator/ in your browser, or use the URL printed in the terminal.
+Keep the launcher running while using the UI. It checks that the backend and prebuilt frontend assets are available, then starts the production server. Open http://127.0.0.1:8050/st-edge-ai-model-configurator/ in your browser, or use the URL printed in the terminal. See the [Config Generator documentation](docs/common/config_generator.md) for supported workflows and capabilities.
 
 ## Practical Notes
 

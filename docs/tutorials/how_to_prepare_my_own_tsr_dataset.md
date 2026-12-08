@@ -32,7 +32,7 @@ The **Electric Motor Temperature** dataset was recorded on a dynamometer testben
 | Property | Value |
 |---|---|
 | Source | [Kaggle — Electric Motor Temperature](https://www.kaggle.com/datasets/wkirgsn/electric-motor-temperature) |
-| Paper | W. Kirchgässner, O. Wallscheid, J. Böcker — *"Estimating Electric Motor Temperatures With Deep Residual Machine Learning"*, IEEE TPEL, vol. 36, no. 7, pp. 7480–7490, 2021. [DOI: 10.1109/TPEL.2020.3045596](https://doi.org/10.1109/TPEL.2020.3045596) |
+| Paper | W. Kirchgässner, O. Wallscheid, J. Böcker — *"Estimating Electric Motor Temperatures With Deep Residual Machine Learning"*, IEEE TPEL, vol. 36, no. 7, pp. 7480–7488, 2021. [DOI: 10.1109/TPEL.2020.3045596](https://doi.org/10.1109/TPEL.2020.3045596) |
 | Sampling rate | 2 Hz |
 | Profiles | 80 measurement sessions |
 

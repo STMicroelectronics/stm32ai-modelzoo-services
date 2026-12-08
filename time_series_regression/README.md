@@ -4,7 +4,7 @@ Time Series Regression (TSR) predicts continuous values from sequences of sensor
 
 ## Before you start
 
-1. Set up the Python environment described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up the Python environment described in [Getting started](../getting_started.md).
 2. Run the commands below from the `time_series_regression` directory:
 
    ```bash
@@ -38,7 +38,7 @@ Without these options, the script uses `user_config.yaml`. Hydra creates an expe
 
 Choose a supported Monash dataset, NPZ files, single-file CSV splits, or DatasetFactory session folders. For NPZ files, the feature array has shape `(n_samples, n_channels, seq_len)` and the target array has shape `(n_samples,)` or `(n_samples, n_targets)`. Keep sessions or other related recordings in separate splits to prevent data leakage.
 
-See the [dataset guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_regression_docs/datasets.md) and the [dataset preparation tutorial](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/tutorials/how_to_prepare_my_own_tsr_dataset.md) for supported formats and a complete NPZ example.
+See the [dataset guide](../docs/time_series_regression_docs/datasets.md) and the [dataset preparation tutorial](../docs/tutorials/how_to_prepare_my_own_tsr_dataset.md) for supported formats and a complete NPZ example.
 
 ## 1. Train a model
 
@@ -58,7 +58,7 @@ dataset:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name training_config.yaml
 ```
 
-The run exports a trainable tsai `.pkl` learner and an `.onnx` model in `saved_models/`. For custom data and additional settings, see the [training guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_regression_docs/training.md).
+The run exports a trainable tsai `.pkl` learner and an `.onnx` model in `saved_models/`. For custom data and additional settings, see the [training guide](../docs/time_series_regression_docs/training.md).
 
 ## 2. Evaluate a model
 
@@ -70,7 +70,7 @@ Keep the preprocessing and training data used to calculate standardization stati
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name evaluation_config.yaml
 ```
 
-MAE, RMSE, and R² are logged in the experiment output. The [evaluation guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_regression_docs/evaluation.md) also describes evaluation on a supported STM32N6 target.
+MAE, RMSE, and R² are logged in the experiment output. The [evaluation guide](../docs/time_series_regression_docs/evaluation.md) also describes evaluation on a supported STM32N6 target.
 
 ## 3. Quantize a model
 
@@ -80,7 +80,7 @@ Start from [quantization_config.yaml](https://github.com/STMicroelectronics/stm3
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name quantization_config.yaml
 ```
 
-The `Onnx_quantizer` writes a quantized ONNX model under the run's `quantized_models/` directory. Compare it with the float model using the [quantization-accuracy tutorial](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/tutorials/how_to_compare_the_accuracy_after_quantization_of_my_model_tsr.md).
+The `Onnx_quantizer` writes a quantized ONNX model under the run's `quantized_models/` directory. Compare it with the float model using the [quantization-accuracy tutorial](../docs/tutorials/how_to_compare_the_accuracy_after_quantization_of_my_model_tsr.md).
 
 ## 4. Run several steps at once
 
@@ -110,16 +110,16 @@ In chained mode names, `t` = training, `e` = evaluation, `q` = quantization, and
 | `chain_qb` | Quantize and benchmark |
 | `chain_eqeb` | Evaluate float, quantize, evaluate quantized, and benchmark |
 
-See the [benchmarking](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_regression_docs/benchmarking.md) and [prediction](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_regression_docs/prediction.md) guides for the remaining standalone services. This use case does not implement a `deployment` operation mode; benchmarking and on-target evaluation are not automated application deployment.
+See the [benchmarking](../docs/time_series_regression_docs/benchmarking.md) and [prediction](../docs/time_series_regression_docs/prediction.md) guides for the remaining standalone services. This use case does not implement a `deployment` operation mode; benchmarking and on-target evaluation are not automated application deployment.
 
 ```{toctree}
 :maxdepth: 1
 
-Models <time_series_regression/models>
-Training <time_series_regression/training>
-Evaluation <time_series_regression/evaluation>
-Quantization <time_series_regression/quantization>
-Benchmarking <time_series_regression/benchmarking>
-Prediction <time_series_regression/prediction>
-Datasets <time_series_regression/datasets>
+Models <../docs/time_series_regression_docs/models>
+Training <../docs/time_series_regression_docs/training>
+Evaluation <../docs/time_series_regression_docs/evaluation>
+Quantization <../docs/time_series_regression_docs/quantization>
+Benchmarking <../docs/time_series_regression_docs/benchmarking>
+Prediction <../docs/time_series_regression_docs/prediction>
+Datasets <../docs/time_series_regression_docs/datasets>
 ```

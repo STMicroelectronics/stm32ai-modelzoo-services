@@ -6,7 +6,7 @@
 
 <div align="center" style="margin-top: 80px; padding: 20px 0;">
     <p align="center">
-      <a href="https://stedgeai-dc.st.com/home"><img src="https://img.shields.io/badge/EdgeAI-Model%20Bench-00AEEF?style=flat&logo=stmicroelectronics&logoColor=white"/></a>
+      <a href="https://stedgeai-dc.st.com/home"><img src="https://img.shields.io/badge/ST%20EdgeAI-Model%20Bench-00AEEF?style=flat&logo=stmicroelectronics&logoColor=white"/></a>
       <a href="https://edgeai.st.com/model-explorer/models"><img src="https://img.shields.io/badge/ST%20Edge%20AI-Model%20Explorer-00AEEF?style=flat&logo=stmicroelectronics&logoColor=white"/></a>
       <br/>
       <a href="https://www.python.org/downloads/" target="_blank"><img src="https://img.shields.io/badge/python-3.13-blue" /></a>
@@ -53,15 +53,19 @@ Ready-to-use workflows take you from training and evaluation through prediction,
 
 ## ST Edge AI Model Explorer
 
-The [ST Edge AI Model Explorer](https://edgeai.st.com/model-explorer/models) is a web-based interface to find the best model for STM32 Edge AI project, giving access to ST's curated collection of **pre-trained models** and **reference examples** for common **edge AI** use cases, providing ready-to-use **starting points** and **benchmarks**.
+The [ST Edge AI Model Explorer](https://edgeai.st.com/model-explorer/models) is a web-based interface to find the best model for STM32 Edge AI project, giving access to ST's curated collection of **pre-trained models** and **reference examples** for common **edge AI** use cases, providing ready-to-use **starting points** and **benchmarks**. 
 
+## Config Generator UI
 
-## YAML Generator and Experiment Launcher 
+Bring your STM32 AI projects to life with ST Edge AI Model Configurator. Its intuitive graphical interface makes it easy to create, import, and customize configurations without editing YAML by hand. Choose your use case, framework, and operation mode, then let built-in validation help you catch configuration errors before launching your experiments. Save your settings, track progress, and explore logs, metrics, and generated artifacts—all from one interface. To access it, start the UI from the repository root:
 
-Bring your STM32 AI projects to life with ST Edge AI Model Configurator. Its intuitive graphical interface makes it easy to create, import, and customize configurations without editing YAML by hand. Choose your use case, framework, and operation mode, then let built-in validation help you catch configuration errors before launching your experiments. Save your settings, track progress, and explore logs, metrics, and generated artifacts—all from one interface.  
+```bash
+python run-ui.py
+```
+
+Keep the launcher running, then open http://127.0.0.1:8050/st-edge-ai-model-configurator/ in your browser. See [Getting Started](getting_started.md) for setup instructions and the [Config Generator documentation](docs/common/config_generator.md) for supported workflows and capabilities.
 
 # Documentation
 Explore the [STM32 AI Model Zoo Services Documentation](https://dev.st.com/edge-ai-docs/stm32ai-modelzoo-services/4.2.0/en/docs/overview/introduction.html) through our dedicated, easy-to-navigate documentation portal.
 
 Find everything you need to get started and make the most of the STM32 AI Model Zoo Services
-

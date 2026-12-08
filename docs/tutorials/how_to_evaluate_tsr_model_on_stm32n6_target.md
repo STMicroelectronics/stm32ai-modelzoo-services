@@ -49,7 +49,7 @@ The loader accepts JSON with full-line `//` comments; replace the example paths 
 	"cubeide_path":"C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE"
 }
 ```
-Please refer to [stedge ai core getting started on how to evaluate a model on STM32N6 board](https://stedgeai-dc.st.com/assets/embedded-docs/stneuralart_getting_started.html#ref_tools_config_n6l_json) for more information on how it works and on the setup.
+For the STM32N6 loader settings, see the [STEdgeAI Core guide to configuring the test application](https://dev.st.com/edge-ai-docs/st-edge-ai-core/4.1.0/en/docs/user-manual/core-neural-art-getting-started.html#ref-tools-config-n6l-json).
 
 
 ## Before launching the stm32ai_main.py script:
@@ -60,7 +60,7 @@ Below are the main parameters to set.
 * The `operation_mode` must be set to `evaluation`
 
 In the evaluation section:
-* `profile` : This relates to the `neural_art.json` file shipped with STEdgeAI Core that contains various profiles the memory mapping and the compiler options. This is for advanced users and `default` is very good to start with. More information in [this article](https://stedgeai-dc.st.com/assets/embedded-docs/stneuralart_neural_art_compiler.html#ref_built_in_tool_profiles).
+* `profile` : Selects a memory mapping and compiler options from `neural_art.json`. Start with `default`; see the [built-in Neural-ART compiler profiles](https://dev.st.com/edge-ai-docs/st-edge-ai-core/4.1.0/en/docs/user-manual/core-neural-art-compiler.html#ref-built-in-tool-profiles) for other options.
 * `input_type` : This is the quantized input type of the time series window fed to the model. This is typically `int8`.
 * `output_type` : This is the output type expected after model execution (the regression outputs). 
 * `input_chpos` : This refers to the input data layout (channel last vs channel first) of the model's input tensor. tsai/ONNX-exported TSR models typically expect `chfirst`; if you see an `invalid shape` error from the AI runner at evaluation/prediction time, try switching this value.

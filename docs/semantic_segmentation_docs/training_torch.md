@@ -49,9 +49,9 @@ Set `pretrained: false` when the selected model does not have a full segmentatio
 
 Start with one of the supplied PyTorch training configurations:
 
-- [STDCV1 training configuration](../../semantic_segmentation/config_file_examples_pt/stdc/training_config.yaml)
-- [BiSeNetV2 training configuration](../../semantic_segmentation/config_file_examples_pt/bisenet/training_config.yaml)
-- [STDCV1 decomposed training configuration](../../semantic_segmentation/config_file_examples_pt/stdc/training_config_stdc_decomposed.yaml)
+- [STDCV1 training configuration](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/training_config.yaml)
+- [BiSeNetV2 training configuration](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/bisenet/training_config.yaml)
+- [STDCV1 decomposed training configuration](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/training_config_st_stdc.yaml)
 
 The configuration selects the PyTorch implementation and model, dataset paths, preprocessing, and trainer. A condensed STDC/COCO-Stuff example is:
 
@@ -178,7 +178,7 @@ Hydra creates an experiment directory based on the configured `hydra.run.dir`. P
 - After training, the trainer exports an ONNX model for downstream quantization and target workflows.
 - The STDC trainer writes `training.log` in the saved-model directory; the main script writes `stm32ai_main.log` in the experiment directory.
 
-There are also other chained services which can do training, quantization, evaluation and bechmarking in a sequnce. Example config [chain_tqeb_config.yaml](../../semantic_segmentation/config_file_examples_pt/stdc/chain_tqeb_config.yaml)
+There are also other chained services which can do training, quantization, evaluation and bechmarking in a sequnce. Example config [chain_tqeb_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/chain_tqeb_config.yaml)
 
-For various config examples checkout [Bisenet config examples](../../semantic_segmentation/config_file_examples_pt/bisenet) and [STDC config examples](../../semantic_segmentation/config_file_examples_pt/stdc)
-Checkout [model_torch.md](model_torch.md) for checkpoint and model details.
+For various config examples checkout [Bisenet config examples](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/bisenet) and [STDC config examples](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc)
+Checkout [models_torch.md](models_torch.md) for checkpoint and model details.

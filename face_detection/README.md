@@ -6,14 +6,14 @@ This page takes you from a dataset to an evaluated and quantized model, and poin
 
 ## Before you start
 
-1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up your Python environment as described in [Getting started](../getting_started.md).
 2. Run all commands from the `face_detection/` folder:
 
    ```bash
    cd stm32ai-modelzoo-services/face_detection
    ```
 
-3. Pretrained models are loaded by name. You can browse them in the [ST Model Explorer](https://edgeai.st.com/model-explorer/models). The names and input shapes that can be loaded are listed in the [Models guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/face_detection_docs/models.md).
+3. Pretrained models are loaded by name. You can browse them in the [ST Model Explorer](https://edgeai.st.com/model-explorer/models). The names and input shapes that can be loaded are listed in the [Models guide](../docs/face_detection_docs/models.md).
 
 ### How a run works
 
@@ -48,7 +48,7 @@ test_set/
 
 Images without a `.tfs` file are ignored. Quantization and prediction read the `.jpg` images only; no label files are needed.
 
-If your annotations are not in this format, convert them first: [Datasets Converter](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/face_detection_docs/datasets_converter.md) turns COCO, Pascal VOC, or KITTI annotations into YOLO Darknet `.txt` files, [Datasets Analysis](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/face_detection_docs/datasets_analysis.md) helps you choose the maximum number of faces per image, and [Dataset create TFS](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/face_detection_docs/datasets_create_tfs.md) generates the `.tfs` files. See the [Datasets guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/face_detection_docs/datasets.md) for the whole workflow.
+If your annotations are not in this format, convert them first: [Datasets Converter](../docs/face_detection_docs/datasets_converter.md) turns COCO, Pascal VOC, or KITTI annotations into YOLO Darknet `.txt` files, [Datasets Analysis](../docs/face_detection_docs/datasets_analysis.md) helps you choose the maximum number of faces per image, and [Dataset create TFS](../docs/face_detection_docs/datasets_create_tfs.md) generates the `.tfs` files. See the [Datasets guide](../docs/face_detection_docs/datasets.md) for the whole workflow.
 
 ## 1. Evaluate a model
 
@@ -81,7 +81,7 @@ model:
   model_path: /path/to/model.onnx  # .onnx, .tflite or .keras
 ```
 
-For BlazeFace, use [evaluation_blazeface_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/face_detection/config_file_examples/evaluation_blazeface_config.yaml). To run a quantized model on the STM32N6 board instead of the host, set `evaluation.target: stedgeai_n6`; see the [Evaluation guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/face_detection_docs/evaluation.md).
+For BlazeFace, use [evaluation_blazeface_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/face_detection/config_file_examples/evaluation_blazeface_config.yaml). To run a quantized model on the STM32N6 board instead of the host, set `evaluation.target: stedgeai_n6`; see the [Evaluation guide](../docs/face_detection_docs/evaluation.md).
 
 ## 2. Quantize a model
 
@@ -106,7 +106,7 @@ To quantize your own float model, replace `model_name` and `input_shape` with `m
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name quantization_config.yaml
 ```
 
-The quantized model is saved to `experiments_outputs/<date_time>/quantized_models/`. If `quantization_path` and `training_path` are empty, the model is quantized with random data: its accuracy is meaningless, but it can be used to estimate the footprints on target. Options are described in the [Quantization guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/face_detection_docs/quantization.md).
+The quantized model is saved to `experiments_outputs/<date_time>/quantized_models/`. If `quantization_path` and `training_path` are empty, the model is quantized with random data: its accuracy is meaningless, but it can be used to estimate the footprints on target. Options are described in the [Quantization guide](../docs/face_detection_docs/quantization.md).
 
 ## 3. Run several steps at once
 
@@ -120,9 +120,9 @@ python stm32ai_main.py --config-path ./config_file_examples/ --config-name chain
 
 ## 4. Predict, benchmark, and deploy
 
-- **Prediction** draws the detected faces and keypoints on your images and saves a crop of each face. Start from [prediction_yunet_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/face_detection/config_file_examples/prediction_yunet_config.yaml) and follow the [Prediction guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/face_detection_docs/prediction.md).
-- **Benchmarking** estimates the footprints and inference time of a model on an STM32 board: see the [Benchmarking guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/face_detection_docs/benchmarking.md).
-- **Deployment** builds and flashes the application on an STM32N6 board: see the [Deployment guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/face_detection_docs/deployment.md).
+- **Prediction** draws the detected faces and keypoints on your images and saves a crop of each face. Start from [prediction_yunet_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/face_detection/config_file_examples/prediction_yunet_config.yaml) and follow the [Prediction guide](../docs/face_detection_docs/prediction.md).
+- **Benchmarking** estimates the footprints and inference time of a model on an STM32 board: see the [Benchmarking guide](../docs/face_detection_docs/benchmarking.md).
+- **Deployment** builds and flashes the application on an STM32N6 board: see the [Deployment guide](../docs/face_detection_docs/deployment.md).
 
 ## Operation modes
 
@@ -150,14 +150,14 @@ Remember that minimalistic YAML files are available [here](https://github.com/ST
 ```{toctree}
 :maxdepth: 1
 
-Models <face_detection/models>
-Evaluation <face_detection/evaluation>
-Quantization <face_detection/quantization>
-Benchmarking <face_detection/benchmarking>
-Prediction <face_detection/prediction>
-Deployment <face_detection/deployment>
-Datasets <face_detection/datasets>
-Datasets Analysis <face_detection/datasets_analysis>
-Datasets Converter <face_detection/datasets_converter>
-Datasets (TFRecords) <face_detection/datasets_create_tfs>
+Models <../docs/face_detection_docs/models>
+Evaluation <../docs/face_detection_docs/evaluation>
+Quantization <../docs/face_detection_docs/quantization>
+Benchmarking <../docs/face_detection_docs/benchmarking>
+Prediction <../docs/face_detection_docs/prediction>
+Deployment <../docs/face_detection_docs/deployment>
+Datasets <../docs/face_detection_docs/datasets>
+Datasets Analysis <../docs/face_detection_docs/datasets_analysis>
+Datasets Converter <../docs/face_detection_docs/datasets_converter>
+Datasets (TFRecords) <../docs/face_detection_docs/datasets_create_tfs>
 ```

@@ -6,7 +6,7 @@ This page takes you from a dataset to a trained, quantized, and evaluated model 
 
 ## Before you start
 
-1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up your Python environment as described in [Getting started](../getting_started.md).
 2. Run all commands from the `audio_event_detection/` folder:
 
    ```bash
@@ -28,7 +28,7 @@ This page takes you from a dataset to a trained, quantized, and evaluated model 
 
 The `preprocessing` and `feature_extraction` sections must be identical for training, evaluation, quantization, and deployment of a given model. Each pretrained model of the ST Edge AI Model Explorer comes with the configuration file used to train it, from which you can copy these sections.
 
-The available models and how to select them are listed in the [Models guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/audio_event_detection_docs/models.md).
+The available models and how to select them are listed in the [Models guide](../docs/audio_event_detection_docs/models.md).
 
 ### How a run works
 
@@ -58,7 +58,7 @@ The examples use ESC-10, a subset of ESC-50. Download ESC-50 from [https://githu
 
 If `validation_csv_path` and `validation_audio_path` are empty, `validation_split` (default `0.2`) of the training set is used for validation. If `test_csv_path` and `test_audio_path` are empty, the validation set is used for evaluation.
 
-For your own dataset, set `dataset_name: custom`. FSD50K is also supported and converted automatically; see the [Datasets guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/audio_event_detection_docs/datasets.md).
+For your own dataset, set `dataset_name: custom`. FSD50K is also supported and converted automatically; see the [Datasets guide](../docs/audio_event_detection_docs/datasets.md).
 
 ## 1. Train a model
 
@@ -84,7 +84,7 @@ python stm32ai_main.py --config-path ./config_file_examples/ --config-name train
 
 The trained model is saved as `experiments_outputs/<date_time>/saved_models/best_model.keras`. Yamnet models can only be trained with `pretrained: True`.
 
-More options, such as data augmentation, learning-rate schedules, fine-tuning, and custom models, are described in the [Training guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/audio_event_detection_docs/training.md).
+More options, such as data augmentation, learning-rate schedules, fine-tuning, and custom models, are described in the [Training guide](../docs/audio_event_detection_docs/training.md).
 
 ## 2. Evaluate a model
 
@@ -109,7 +109,7 @@ dataset:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name evaluation_config.yaml
 ```
 
-Patch-level and clip-level accuracies are written to `stm32ai_main.log`, and the confusion matrices to `experiments_outputs/<date_time>/`. Clip-level accuracy aggregates the predictions on all the spectrogram patches of an audio clip. To run a quantized model on an STM32N6 or STM32H7P board instead of the host, set `evaluation.target` to `stedgeai_n6` or `stedgeai_h7p`; see the [Evaluation guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/audio_event_detection_docs/evaluation.md).
+Patch-level and clip-level accuracies are written to `stm32ai_main.log`, and the confusion matrices to `experiments_outputs/<date_time>/`. Clip-level accuracy aggregates the predictions on all the spectrogram patches of an audio clip. To run a quantized model on an STM32N6 or STM32H7P board instead of the host, set `evaluation.target` to `stedgeai_n6` or `stedgeai_h7p`; see the [Evaluation guide](../docs/audio_event_detection_docs/evaluation.md).
 
 ## 3. Quantize a model
 
@@ -128,7 +128,7 @@ python stm32ai_main.py --config-path ./config_file_examples/ --config-name quant
 
 The example uses the `Onnx_quantizer`, which saves a QDQ `.onnx` model to `experiments_outputs/<date_time>/quantized_models/`. Set `quantization.quantizer: TFlite_converter` to get an 8-bit `.tflite` model instead. To deploy the model with the STM32 application code, keep `quantization_input_type: int8` and `quantization_output_type: float`.
 
-If no calibration data is provided, the model is quantized with random data. Its accuracy is meaningless, but it can be used to estimate the footprints on target. More options are described in the [Quantization guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/audio_event_detection_docs/quantization.md).
+If no calibration data is provided, the model is quantized with random data. Its accuracy is meaningless, but it can be used to estimate the footprints on target. More options are described in the [Quantization guide](../docs/audio_event_detection_docs/quantization.md).
 
 ## 4. Run several steps at once
 
@@ -159,18 +159,18 @@ The `operation_mode` attribute defines the service you want to run. In the names
 | `chain_eqeb`             | Sequentially: evaluation of a float model,  quantization, evaluation of quantized model, benchmarking of quantized model |
 | `chain_qd`               | Sequentially: quantization of a float model, deployment of quantized model |
 
-See the [Benchmarking](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/audio_event_detection_docs/benchmarking.md), [Prediction](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/audio_event_detection_docs/prediction.md), and [Deployment](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/audio_event_detection_docs/deployment.md) guides for the other services. AED models can be deployed on the B-U585I-IOT02A, STM32N6570-DK, NUCLEO-U3C5ZI-Q and STM32H7P5I-DK boards.
+See the [Benchmarking](../docs/audio_event_detection_docs/benchmarking.md), [Prediction](../docs/audio_event_detection_docs/prediction.md), and [Deployment](../docs/audio_event_detection_docs/deployment.md) guides for the other services. AED models can be deployed on the B-U585I-IOT02A, STM32N6570-DK, NUCLEO-U3C5ZI-Q and STM32H7P5I-DK boards.
 
 
 ```{toctree}
 :maxdepth: 1
 
-Models <audio_event_detection/models>
-Datasets <audio_event_detection/datasets>
-Training <audio_event_detection/training>
-Evaluation <audio_event_detection/evaluation>
-Quantization <audio_event_detection/quantization>
-Benchmarking <audio_event_detection/benchmarking>
-Prediction <audio_event_detection/prediction>
-Deployment <audio_event_detection/deployment>
+Models <../docs/audio_event_detection_docs/models>
+Datasets <../docs/audio_event_detection_docs/datasets>
+Training <../docs/audio_event_detection_docs/training>
+Evaluation <../docs/audio_event_detection_docs/evaluation>
+Quantization <../docs/audio_event_detection_docs/quantization>
+Benchmarking <../docs/audio_event_detection_docs/benchmarking>
+Prediction <../docs/audio_event_detection_docs/prediction>
+Deployment <../docs/audio_event_detection_docs/deployment>
 ```

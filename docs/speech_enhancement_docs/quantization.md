@@ -153,7 +153,7 @@ Some comments:
 - If using a custom dataset, pass the path to the noisy files using the `noisy_quantization_files_path` attribute. If this attribute is empty, files are taken from the `noisy_train_files_path` attribute of the `dataset` section.
 - **Only models with a static input shape can be deployed on STM32 boards.** However, float models provided for quantization must have input shape (batch, n_fft // 2 + 1, seq_len), where the batch and seq_len axes have a dynamic length. **When quantizing a model, the model zoo outputs two models: one with the dynamic axes preserved, and one with a static input shape (1, n_fft // 2 + 1, `static_sequence_length`). The model with a static input shape is meant for deployment on STM32N6 boards.** To deploy it, set `static_sequence_length` to `frames_per_patch` + 2 * `lookahead_frames`, as described in the [deployment guide](deployment.md).
 - `static_axis_name` is the name of the axis corresponding to the sequence length, which should be the last axis. If the model was trained with the model zoo, keep it set to `seq_len`.
-- The parameters that follow are passed directly to the `quantize_static()` function of ONNX Runtime. See the [ONNX Runtime quantization source](https://github.com/microsoft/onnxruntime/blob/main/onnxruntime/python/tools/quantization/quantize.py#L461) for more details.
+- The parameters that follow are passed directly to the `quantize_static()` function of ONNX Runtime. See the [ONNX Runtime quantization documentation](https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html) for more details.
 
 The parameters of the `quantization` section are the following:
 
@@ -171,7 +171,7 @@ The parameters of the `quantization` section are the following:
 - `onnx_quant_parameters`: *field* of parameters as below:
   - `calibrate_method`: *string*, calibration method used to determine the scale and offset of QDQ layers.
   - `op_types_to_quantize`: *list of str*, ONNX op types to quantize. Leave empty to quantize all ops. **Warning:** Some ONNX ops are not quantized by default unless specified here (for example, LSTM). This behavior is caused by the onnxruntime package. If using an STFT-TCNN, leaving this field empty quantizes every op.
-- `onnx_extra_options`: *field*, extra options to pass to `quantize_static()`. Please refer to [advanced ONNX quantization guide](../common/advanced_quantization.md) for detailed description of supported `onnx_extra_options`. See also the [ONNX Runtime quantization source](https://github.com/microsoft/onnxruntime/blob/main/onnxruntime/python/tools/quantization/quantize.py#L461). In particular, we recommend keeping `CalibMovingAverage: True`.
+- `onnx_extra_options`: *field*, extra options to pass to `quantize_static()`. Please refer to [advanced ONNX quantization guide](../common/advanced_quantization.md) for detailed description of supported `onnx_extra_options`. See also the [ONNX Runtime quantization documentation](https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html). In particular, we recommend keeping `CalibMovingAverage: True`.
 
 To finish, as of now:
 **tensor inspection, full auto mixed precision modes, calibration dataset search and AMD-quark Qmn and AdaQuant features are not implemented for Speech Enhancement**

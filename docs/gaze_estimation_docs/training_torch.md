@@ -43,7 +43,7 @@ Prepare separate labeled `train` and `val` HDF5 directories. Images must be prep
 
 ### 2.1 Overview
 
-Start from the [STResNet Micro training configuration](../../gaze_estimation/config_file_examples_pt/training_config_stresnet_micro.yaml). Training examples for the other registered models are in the same [configuration directory](../../gaze_estimation/config_file_examples_pt).
+Start from the [STResNet Micro training configuration](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/config_file_examples_pt/training_config_stresnet_micro.yaml). Training examples for the other registered models are in the same [configuration directory](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/config_file_examples_pt).
 
 
 For training, the configuration file should include at least the following sections:
@@ -233,7 +233,7 @@ Under the run's `general.saved_models_dir`, the trainer saves:
 
 Angular error is reported in degrees and is minimized. The post-training evaluation also writes its metrics to `stm32ai_main.log` and MLflow; see [evaluation](evaluation.md).
 
-For combined workflows, [chain_tqe_config.yaml](../../gaze_estimation/config_file_examples_pt/chain_tqe_config.yaml) trains, evaluates, quantizes, and evaluates the quantized model. [chain_tqeb_config.yaml](../../gaze_estimation/config_file_examples_pt/chain_tqeb_config.yaml) additionally benchmarks it. These chains require calibration settings and a configured evaluation split; official test splits also require external references.
+For combined workflows, [chain_tqe_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/config_file_examples_pt/chain_tqe_config.yaml) trains, evaluates, quantizes, and evaluates the quantized model. [chain_tqeb_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/gaze_estimation/config_file_examples_pt/chain_tqeb_config.yaml) additionally benchmarks it. These chains require calibration settings and a configured evaluation split; official test splits also require external references.
 
 Enable `training.log_tb: true` to inspect epoch scalars with TensorBoard; event files are placed directly in the saved-model directory. The epoch history is in `summary.csv`, while the post-training evaluation metrics are in MLflow.
 

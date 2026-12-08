@@ -6,7 +6,7 @@ This page takes you from a dataset to a trained, quantized, and evaluated model 
 
 ## Before you start
 
-1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up your Python environment as described in [Getting started](../getting_started.md).
 2. Run all commands from the `image_classification/` folder:
 
    ```bash
@@ -29,7 +29,7 @@ This page takes you from a dataset to a trained, quantized, and evaluated model 
 
 For PyTorch, always set `model.framework: torch`. Without it, an `.onnx` `model_path` is processed with the TensorFlow pipeline.
 
-The available models, their accuracy, and their footprints are listed in the [Models guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/image_classification_docs/models.md).
+The available models, their accuracy, and their footprints are listed in the [Models guide](../docs/image_classification_docs/models.md).
 
 ### How a run works
 
@@ -66,7 +66,7 @@ data_dir/
 ```
 
 For your own dataset, set `dataset_name: custom` and point `training_path` and `validation_path` to two class-folder trees like the TensorFlow one above.
-Further details on supported datasets are available in [Datasets guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/image_classification_docs/datasets.md).
+Further details on supported datasets are available in [Datasets guide](../docs/image_classification_docs/datasets.md).
 
 ## 1. Train a model
 
@@ -133,7 +133,7 @@ torchrun --nproc_per_node=4 stm32ai_main.py --config-path ./config_file_examples
 
 The `.pth.tar` checkpoints and the exported `.onnx` model are saved in `experiments_outputs/<date_time>/saved_models/`. The example runs only 2 epochs; increase `training.epochs` for a real training.
 
-More options, such as data augmentation, learning-rate schedules, and layer freezing, are described in the [TensorFlow](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/image_classification_docs/training_tf.md) and [PyTorch](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/image_classification_docs/training_torch.md) training guides.
+More options, such as data augmentation, learning-rate schedules, and layer freezing, are described in the [TensorFlow](../docs/image_classification_docs/training_tf.md) and [PyTorch](../docs/image_classification_docs/training_torch.md) training guides.
 
 ## 2. Evaluate a model
 
@@ -173,7 +173,7 @@ model:
 python stm32ai_main.py --config-path ./config_file_examples_pt/ --config-name evaluation_config.yaml
 ```
 
-Accuracy and the confusion matrix are written to `experiments_outputs/<date_time>/`. To run a quantized model on the STM32N6 board instead of the host, set `evaluation.target: stedgeai_n6`; see the [Evaluation guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/image_classification_docs/evaluation.md).
+Accuracy and the confusion matrix are written to `experiments_outputs/<date_time>/`. To run a quantized model on the STM32N6 board instead of the host, set `evaluation.target: stedgeai_n6`; see the [Evaluation guide](../docs/image_classification_docs/evaluation.md).
 
 ## 3. Quantize a model
 
@@ -210,7 +210,7 @@ python stm32ai_main.py --config-path ./config_file_examples_pt/ --config-name qu
 
 The `Onnx_quantizer` saves a QDQ `.onnx` model to `experiments_outputs/<date_time>/quantized_models/`.
 
-If no calibration data is provided, the model is quantized with random data. Its accuracy is meaningless, but it can be used to estimate the footprints on target. Mixed precision, Qmn, and AdaQuant are described in the [Quantization guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/image_classification_docs/quantization.md).
+If no calibration data is provided, the model is quantized with random data. Its accuracy is meaningless, but it can be used to estimate the footprints on target. Mixed precision, Qmn, and AdaQuant are described in the [Quantization guide](../docs/image_classification_docs/quantization.md).
 
 ## 4. Run several steps at once
 
@@ -242,20 +242,20 @@ The `operation_mode` attribute defines the service you want to run. In the names
 | `chain_eqeb`             | Sequentially: evaluation of a float model,  quantization, evaluation of quantized model, benchmarking of quantized model |
 | `chain_qd`               | Sequentially: quantization of a float model, deployment of quantized model |
 
-See the [Benchmarking](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/image_classification_docs/benchmarking.md), [Prediction](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/image_classification_docs/prediction.md), and [Deployment](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/image_classification_docs/deployment.md) guides for the other services.
+See the [Benchmarking](../docs/image_classification_docs/benchmarking.md), [Prediction](../docs/image_classification_docs/prediction.md), and [Deployment](../docs/image_classification_docs/deployment.md) guides for the other services.
 
 
 ```{toctree}
 :maxdepth: 1
 
-Models <image_classification/models>
-Datasets <image_classification/datasets>
-Training <image_classification/training>
-Evaluation <image_classification/evaluation>
-Quantization <image_classification/quantization>
-Benchmarking <image_classification/benchmarking>
-Prediction <image_classification/prediction>
-Deployment <image_classification/deployment>
+Models <../docs/image_classification_docs/models>
+Datasets <../docs/image_classification_docs/datasets>
+Training <../docs/image_classification_docs/training>
+Evaluation <../docs/image_classification_docs/evaluation>
+Quantization <../docs/image_classification_docs/quantization>
+Benchmarking <../docs/image_classification_docs/benchmarking>
+Prediction <../docs/image_classification_docs/prediction>
+Deployment <../docs/image_classification_docs/deployment>
 
 ```
 

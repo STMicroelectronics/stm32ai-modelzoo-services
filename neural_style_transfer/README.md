@@ -22,8 +22,8 @@ Remember that minimalistic yaml files are available [here](./config_file_example
 ```{toctree}
 :maxdepth: 1
 
-Prediction <neural_style_transfer/prediction>
-Benchmarking <neural_style_transfer/benchmarking>
-Deployment <neural_style_transfer/deployment>
-Models <neural_style_transfer/models>
+Prediction <../docs/neural_style_transfer_docs/prediction>
+Benchmarking <../docs/neural_style_transfer_docs/benchmarking>
+Deployment <../docs/neural_style_transfer_docs/deployment>
+Models <../docs/neural_style_transfer_docs/models>
 ```

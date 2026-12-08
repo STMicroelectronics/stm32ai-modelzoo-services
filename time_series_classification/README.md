@@ -6,7 +6,7 @@ This page takes you from a dataset to a trained, quantized, and evaluated model 
 
 ## Before you start
 
-1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up your Python environment as described in [Getting started](../getting_started.md).
 2. Run all commands from the `time_series_classification/` folder:
 
    ```bash
@@ -37,7 +37,7 @@ This page takes you from a dataset to a trained, quantized, and evaluated model 
 | Trained model | `.pkl` tsai learner and `.onnx` export |
 | Default quantized model | QDQ `.onnx` (`Onnx_quantizer`) |
 
-The available models are listed in the [Models guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_classification_docs/models.md).
+The available models are listed in the [Models guide](../docs/time_series_classification_docs/models.md).
 
 ### How a run works
 
@@ -66,7 +66,7 @@ The examples use the six-class Home Devices dataset. Generate it once with the c
 python datasets/custom_home_devices/generate_custom_home_devices.py
 ```
 
-The CSV layout, the NATOPS labels, and the Home Devices sources are described in the [Datasets guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_classification_docs/datasets.md).
+The CSV layout, the NATOPS labels, and the Home Devices sources are described in the [Datasets guide](../docs/time_series_classification_docs/datasets.md).
 
 ## 1. Train a model
 
@@ -94,7 +94,7 @@ python stm32ai_main.py --config-path ./config_file_examples/ --config-name train
 
 The trained model is saved in `experiments_outputs/<date_time>/saved_models/` as `<model_name>_<dataset_name>_<input_shape>_float32.onnx`, for example `inceptiontime_custom_home_devices_1x1x720_float32.onnx`. A matching `.pkl` learner can be used to resume training. The example trains for up to 50 epochs with early stopping; add `training.epochs=2` to the command for a quick check.
 
-Losses, optimizers, architecture overrides, and windowing are described in the [Training guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_classification_docs/training.md).
+Losses, optimizers, architecture overrides, and windowing are described in the [Training guide](../docs/time_series_classification_docs/training.md).
 
 ## 2. Evaluate a model
 
@@ -111,7 +111,7 @@ model:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name evaluation_config.yaml
 ```
 
-Accuracy and the confusion matrix are written to `experiments_outputs/<date_time>/`. To run a quantized model on the STM32N6 board instead of the host, use [config_file_examples/evaluation_n6_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_classification/config_file_examples/evaluation_n6_config.yaml); see the [Evaluation guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_classification_docs/evaluation.md).
+Accuracy and the confusion matrix are written to `experiments_outputs/<date_time>/`. To run a quantized model on the STM32N6 board instead of the host, use [config_file_examples/evaluation_n6_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_classification/config_file_examples/evaluation_n6_config.yaml); see the [Evaluation guide](../docs/time_series_classification_docs/evaluation.md).
 
 ## 3. Quantize a model
 
@@ -129,7 +129,7 @@ model:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name quantization_config.yaml
 ```
 
-The `Onnx_quantizer` saves a QDQ `.onnx` model to `experiments_outputs/<date_time>/quantized_models/`. Weight and activation types, AdaQuant, and Qmn are described in the [Quantization guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_classification_docs/quantization.md).
+The `Onnx_quantizer` saves a QDQ `.onnx` model to `experiments_outputs/<date_time>/quantized_models/`. Weight and activation types, AdaQuant, and Qmn are described in the [Quantization guide](../docs/time_series_classification_docs/quantization.md).
 
 ## 4. Run several steps at once
 
@@ -141,7 +141,7 @@ python stm32ai_main.py --config-path ./config_file_examples/ --config-name chain
 
 `chain_eqe` evaluates a float model, quantizes it, and evaluates the quantized model, so you can compare their accuracy in one run. Chains that start with evaluation or quantization need an existing model, set with `model_name` or `model_path`. Each chain has a matching example in [config_file_examples/](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/tree/main/time_series_classification/config_file_examples).
 
-Benchmarking and the chains that include it (`chain_tb`, `chain_tbqeb`, `chain_qb`, `chain_eqeb`) also need the `tools` section: set `tools.stedgeai.on_cloud` to use the [ST Edge AI Model Bench](https://edgeai.st.com/model-bench/), or `tools.stedgeai.path_to_stedgeai` and `tools.path_to_cubeIDE` for local tools. See the [Benchmarking guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_classification_docs/benchmarking.md).
+Benchmarking and the chains that include it (`chain_tb`, `chain_tbqeb`, `chain_qb`, `chain_eqeb`) also need the `tools` section: set `tools.stedgeai.on_cloud` to use the [ST Edge AI Model Bench](https://edgeai.st.com/model-bench/), or `tools.stedgeai.path_to_stedgeai` and `tools.path_to_cubeIDE` for local tools. See the [Benchmarking guide](../docs/time_series_classification_docs/benchmarking.md). 
 
 ## Operation modes
 
@@ -161,16 +161,16 @@ The `operation_mode` attribute defines the service you want to run. In the names
 | `chain_qb`               | Sequentially: quantization of a float model, benchmarking of quantized model |
 | `chain_eqeb`             | Sequentially: evaluation of a float model, quantization, evaluation of quantized model, benchmarking of quantized model |
 
-See the [Benchmarking](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_classification_docs/benchmarking.md) and [Prediction](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/time_series_classification_docs/prediction.md) guides for the other services.
+See the [Benchmarking](../docs/time_series_classification_docs/benchmarking.md) and [Prediction](../docs/time_series_classification_docs/prediction.md) guides for the other services.
 
 ```{toctree}
 :maxdepth: 1
 
-Models <time_series_classification/models>
-Datasets <time_series_classification/datasets>
-Training <time_series_classification/training>
-Evaluation <time_series_classification/evaluation>
-Quantization <time_series_classification/quantization>
-Benchmarking <time_series_classification/benchmarking>
-Prediction <time_series_classification/prediction>
+Models <../docs/time_series_classification_docs/models>
+Datasets <../docs/time_series_classification_docs/datasets>
+Training <../docs/time_series_classification_docs/training>
+Evaluation <../docs/time_series_classification_docs/evaluation>
+Quantization <../docs/time_series_classification_docs/quantization>
+Benchmarking <../docs/time_series_classification_docs/benchmarking>
+Prediction <../docs/time_series_classification_docs/prediction>
 ```

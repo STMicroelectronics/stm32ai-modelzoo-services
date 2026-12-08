@@ -6,7 +6,7 @@ This page takes you from a dataset to a trained and evaluated model with as few 
 
 ## Before you start
 
-1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up your Python environment as described in [Getting started](../getting_started.md).
 2. Run all commands from the `hand_posture/` folder:
 
    ```bash
@@ -36,7 +36,7 @@ This page takes you from a dataset to a trained and evaluated model with as few 
 | Trained model | `.keras` (float) |
 | Target board | NUCLEO-F401RE with a VL53L5CX or VL53L8CX expansion board |
 
-The available models, their accuracy, and their footprints are listed in the [Models guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/hand_posture_docs/models.md).
+The available models, their accuracy, and their footprints are listed in the [Models guide](../docs/hand_posture_docs/models.md).
 
 ### How a run works
 
@@ -62,7 +62,7 @@ dataset_root/
    ...
 ```
 
-A sample 8-class VL53L8CX dataset is provided as [ST_VL53L8CX_handposture_dataset.zip](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/hand_posture/datasets/ST_VL53L8CX_handposture_dataset.zip). Unzip it into `hand_posture/datasets/` before running the examples. See the [Datasets guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/hand_posture_docs/datasets.md) to record your own data.
+A sample 8-class VL53L8CX dataset is provided as [ST_VL53L8CX_handposture_dataset.zip](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/hand_posture/datasets/ST_VL53L8CX_handposture_dataset.zip). Unzip it into `hand_posture/datasets/` before running the examples. See the [Datasets guide](../docs/hand_posture_docs/datasets.md) to record your own data.
 
 If `validation_path` is empty, `validation_split` (default `0.2`) of `training_path` is used for validation. If `test_path` is empty, the validation set is used for evaluation.
 
@@ -93,7 +93,7 @@ python stm32ai_main.py --config-path ./config_file_examples/ --config-name train
 
 The trained model is saved as `experiments_outputs/<date_time>/saved_models/best_model.keras`. The example runs only 2 epochs; increase `training.epochs` for a real training.
 
-Data augmentation, callbacks, layer freezing, and resuming a training are described in the [Training guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/hand_posture_docs/training.md).
+Data augmentation, callbacks, layer freezing, and resuming a training are described in the [Training guide](../docs/hand_posture_docs/training.md).
 
 ## 2. Evaluate a model
 
@@ -110,7 +110,7 @@ model:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name evaluation_config.yaml
 ```
 
-Accuracy and the confusion matrix are written to `experiments_outputs/<date_time>/`. See the [Evaluation guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/hand_posture_docs/evaluation.md).
+Accuracy and the confusion matrix are written to `experiments_outputs/<date_time>/`. See the [Evaluation guide](../docs/hand_posture_docs/evaluation.md).
 
 ## 3. Benchmark and deploy a model
 
@@ -132,15 +132,15 @@ The `operation_mode` attribute defines the service you want to run.
 | `benchmarking`           | Benchmark a float model on an STM32 board |
 | `deployment`             | Deploy a model on an STM32 board |
 
-See the [Benchmarking](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/hand_posture_docs/benchmarking.md) and [Deployment](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/hand_posture_docs/deployment.md) guides for the other services.
+See the [Benchmarking](../docs/hand_posture_docs/benchmarking.md) and [Deployment](../docs/hand_posture_docs/deployment.md) guides for the other services.
 
 ```{toctree}
 :maxdepth: 1
 
-Models <hand_posture/models>
-Datasets <hand_posture/datasets>
-Training <hand_posture/training>
-Evaluation <hand_posture/evaluation>
-Benchmarking <hand_posture/benchmarking>
-Deployment <hand_posture/deployment>
+Models <../docs/hand_posture_docs/models>
+Datasets <../docs/hand_posture_docs/datasets>
+Training <../docs/hand_posture_docs/training>
+Evaluation <../docs/hand_posture_docs/evaluation>
+Benchmarking <../docs/hand_posture_docs/benchmarking>
+Deployment <../docs/hand_posture_docs/deployment>
 ```

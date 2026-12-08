@@ -4,7 +4,7 @@ Gaze estimation predicts **pitch and yaw in radians** from prepared face crops. 
 
 ## Before you start
 
-Follow the repository [getting-started guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md) and activate its environment. Prepare your dataset and checkpoints separately, then update the paths in the [PyTorch YAML examples](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/tree/main/gaze_estimation/config_file_examples_pt). Commands in the guides run from the `gaze_estimation` directory.
+Follow the repository [getting-started guide](../getting_started.md) and activate its environment. Prepare your dataset and checkpoints separately, then update the paths in the [PyTorch YAML examples](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/tree/main/gaze_estimation/config_file_examples_pt). Commands in the guides run from the `gaze_estimation` directory.
 
 Training, evaluation, and calibration use ETH-XGaze-compatible HDF5 face patches. Prediction reads cropped JPG, JPEG, PNG, or BMP images. These services do not detect faces, normalize raw camera frames geometrically, or map gaze to a calibrated screen point.
 
@@ -35,9 +35,9 @@ The `ethxgaze` loader supports labeled training/validation, official within-data
 
 ## Task-oriented tutorials
 
-- [Define and train your own gaze model](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/tutorials/how_to_define_and_train_my_own_model_ge.md)
-- [Fine-tune a gaze model on your own dataset](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/tutorials/how_to_finetune_a_model_zoo_model_on_my_own_dataset_ge.md)
-- [Compare FP32 and INT8 angular error](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/tutorials/how_to_compare_the_accuracy_after_quantization_of_my_model_ge.md)
+- [Define and train your own gaze model](../docs/tutorials/how_to_define_and_train_my_own_model_ge.md)
+- [Fine-tune a gaze model on your own dataset](../docs/tutorials/how_to_finetune_a_model_zoo_model_on_my_own_dataset_ge.md)
+- [Compare FP32 and INT8 angular error](../docs/tutorials/how_to_compare_the_accuracy_after_quantization_of_my_model_ge.md)
 
 ## Service guides
 
@@ -46,11 +46,11 @@ Read the [source guides](https://github.com/STMicroelectronics/stm32ai-modelzoo-
 ```{toctree}
 :maxdepth: 1
 
-Training (PyTorch) <gaze_estimation/training_torch>
-Evaluation <gaze_estimation/evaluation>
-Quantization <gaze_estimation/quantization>
-Prediction <gaze_estimation/prediction>
-Benchmarking <gaze_estimation/benchmarking>
-Models <gaze_estimation/models>
-Datasets <gaze_estimation/datasets>
+Training (PyTorch) <../docs/gaze_estimation_docs/training_torch>
+Evaluation <../docs/gaze_estimation_docs/evaluation>
+Quantization <../docs/gaze_estimation_docs/quantization>
+Prediction <../docs/gaze_estimation_docs/prediction>
+Benchmarking <../docs/gaze_estimation_docs/benchmarking>
+Models <../docs/gaze_estimation_docs/models>
+Datasets <../docs/gaze_estimation_docs/datasets>
 ```

@@ -4,8 +4,8 @@ The semantic-segmentation prediction service applies a trained model to images a
 
 The service supports both TensorFlow and PyTorch models. Choose the framework used by your model and start from its prediction configuration:
 
-- [TensorFlow prediction configuration](../../semantic_segmentation/config_file_examples/prediction_config.yaml)
-- [PyTorch STDC prediction configuration](../../semantic_segmentation/config_file_examples_pt/stdc/prediction_config.yaml)
+- [TensorFlow prediction configuration](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples/prediction_config.yaml)
+- [PyTorch STDC prediction configuration](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/semantic_segmentation/config_file_examples_pt/stdc/prediction_config.yaml)
 
 ## 1. Configure the YAML file
 

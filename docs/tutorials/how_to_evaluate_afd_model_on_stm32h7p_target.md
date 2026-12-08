@@ -45,7 +45,7 @@ The loader accepts JSON with full-line `//` comments; replace the example paths 
 	"cubeide_path":"C:/ST/STM32CubeIDE_<*.*.*>/STM32CubeIDE"
 }
 ```
-Please refer to [stedge ai core getting started](https://stedgeai-dc.st.com/assets/embedded-docs/stneuralart_getting_started.html) for more information on how it works and on the setup.
+For more on the H7P loader and validation application, see [Model evaluation on STM32H7P](https://dev.st.com/edge-ai-docs/st-edge-ai-core/4.1.0/en/docs/user-manual/core-neural-art-n6-vs-h7p.html#model-evaluation).
 
 
 ## Before launching the stm32ai_main.py script:
@@ -56,7 +56,7 @@ Below are the main parameters to set.
 * The `operation_mode` must be set to `evaluation`
 
 In the evaluation section:
-* `profile` : This relates to the `neural_art.json` file shipped with STEdgeAI Core that contains various profiles the memory mapping and the compiler options. This is for advanced users and `default` is very good to start with. More information in [this article](https://stedgeai-dc.st.com/assets/embedded-docs/stneuralart_neural_art_compiler.html#ref_built_in_tool_profiles).
+* `profile` : Selects a memory mapping and compiler options from `neural_art.json`. Start with `default`; see the [built-in Neural-ART compiler profiles](https://dev.st.com/edge-ai-docs/st-edge-ai-core/4.1.0/en/docs/user-manual/core-neural-art-compiler.html#ref-built-in-tool-profiles) for other options.
 * `input_type` : This is the quantized input type of the Arc Fault Detection signal (4 channels x 512 samples). This is typically `int8` or `uint8`.
 * `output_type` : This is the output type expected after model execution (the 2-class normal/arc logits). This can be set to `int8` here.
 * `input_chpos` : This refers to the input data layout (channel last vs channel first) of the `(4, 512, 1)` tensor. As the AFD models are trained with a channel-last layout, this should be set to `chlast`.

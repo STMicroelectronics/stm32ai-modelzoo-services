@@ -91,7 +91,7 @@ hydra:
       dir: ./experiments_outputs/${now:%Y_%m_%d_%H_%M_%S}
 ```
 
-You can look at user_config.yaml example [here](https://github.com/STMicroelectronics/stm32ai-modelzoo/tree/main/object_detection/config_file_examples) for other operation modes.
+You can look at user_config.yaml example [here](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/tree/main/object_detection/config_file_examples) for other operation modes.
 
 ## Run the script:
 

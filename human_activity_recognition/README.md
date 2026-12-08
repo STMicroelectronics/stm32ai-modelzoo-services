@@ -6,7 +6,7 @@ This page takes you from a dataset to a trained and evaluated model with as few 
 
 ## Before you start
 
-1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up your Python environment as described in [Getting started](../getting_started.md).
 2. Run all commands from the `human_activity_recognition/` folder:
 
    ```bash
@@ -37,7 +37,7 @@ This page takes you from a dataset to a trained and evaluated model with as few 
 | Trained model | `.keras` (float) |
 | Target board | B-U585I-IOT02A |
 
-The available models, their accuracy, and their footprints are listed in the [Models guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/human_activity_recognition_docs/models.md).
+The available models, their accuracy, and their footprints are listed in the [Models guide](../docs/human_activity_recognition_docs/models.md).
 
 ### How a run works
 
@@ -61,7 +61,7 @@ Two datasets are supported. `class_names` must be set exactly as shown, in the s
 
 A small `mobility_v1` sample for testing the workflow is provided in [datasets/mobility_v1/](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/tree/main/human_activity_recognition/datasets/mobility_v1).
 
-If `test_path` is empty, `test_split` (`0.25` in the examples) of `training_path` is used for testing. `validation_split` (default `0.2`) of the remaining data is used for validation. See the [Datasets guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/human_activity_recognition_docs/datasets.md).
+If `test_path` is empty, `test_split` (`0.25` in the examples) of `training_path` is used for testing. `validation_split` (default `0.2`) of the remaining data is used for validation. See the [Datasets guide](../docs/human_activity_recognition_docs/datasets.md).
 
 ## 1. Train a model
 
@@ -90,7 +90,7 @@ python stm32ai_main.py --config-path ./config_file_examples/ --config-name train
 
 The trained model is saved as `experiments_outputs/<date_time>/saved_models/best_model.keras`. The example runs only 2 epochs; increase `training.epochs` for a real training.
 
-Optimizer, callbacks, dropout, and resuming a training are described in the [Training guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/human_activity_recognition_docs/training.md).
+Optimizer, callbacks, dropout, and resuming a training are described in the [Training guide](../docs/human_activity_recognition_docs/training.md).
 
 ## 2. Evaluate a model
 
@@ -107,7 +107,7 @@ model:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name evaluation_config.yaml
 ```
 
-Accuracy and the confusion matrix are written to `experiments_outputs/<date_time>/`. See the [Evaluation guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/human_activity_recognition_docs/evaluation.md).
+Accuracy and the confusion matrix are written to `experiments_outputs/<date_time>/`. See the [Evaluation guide](../docs/human_activity_recognition_docs/evaluation.md).
 
 ## 3. Run several steps at once
 
@@ -131,15 +131,15 @@ The `operation_mode` attribute defines the service you want to run. In the names
 | `deployment`             | Deploy a model on an STM32 board |
 | `chain_tb`               | Sequentially: training, benchmarking of trained model |
 
-See the [Benchmarking](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/human_activity_recognition_docs/benchmarking.md) and [Deployment](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/human_activity_recognition_docs/deployment.md) guides for the other services.
+See the [Benchmarking](../docs/human_activity_recognition_docs/benchmarking.md) and [Deployment](../docs/human_activity_recognition_docs/deployment.md) guides for the other services.
 
 ```{toctree}
 :maxdepth: 1
 
-Models <human_activity_recognition/models>
-Datasets <human_activity_recognition/datasets>
-Training <human_activity_recognition/training>
-Evaluation <human_activity_recognition/evaluation>
-Benchmarking <human_activity_recognition/benchmarking>
-Deployment <human_activity_recognition/deployment>
+Models <../docs/human_activity_recognition_docs/models>
+Datasets <../docs/human_activity_recognition_docs/datasets>
+Training <../docs/human_activity_recognition_docs/training>
+Evaluation <../docs/human_activity_recognition_docs/evaluation>
+Benchmarking <../docs/human_activity_recognition_docs/benchmarking>
+Deployment <../docs/human_activity_recognition_docs/deployment>
 ```

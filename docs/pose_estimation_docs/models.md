@@ -12,7 +12,7 @@ You can get the footprints and performance information of each model family in t
 
 ## Select a model in the YAML file
 
-The `model` section of your YAML file defines the model. `model_type` is **mandatory** and must correspond to your model: it selects the output format and the post-processing (see the [supported model types](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/pose_estimation/README.md#supported-model-types) and the services each one supports). Then choose one of the two ways to provide the model; they cannot be combined:
+The `model` section of your YAML file defines the model. `model_type` is **mandatory** and must correspond to your model: it selects the output format and the post-processing (see the [supported model types](../../pose_estimation/README.md#supported-model-types) and the services each one supports). Then choose one of the two ways to provide the model; they cannot be combined:
 
 - `model_path`: the path of your own model file. Use it for any model of the zoo that you downloaded.
 - `model_name`: the name of a model registered in the services. The pretrained file is then selected from the other attributes of the configuration, as described below.

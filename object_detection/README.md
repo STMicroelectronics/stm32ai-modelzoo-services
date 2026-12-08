@@ -6,7 +6,7 @@ This page takes you from a dataset to a trained, quantized, and evaluated model 
 
 ## Before you start
 
-1. Set up your Python environment as described in [Getting started](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/getting_started.md).
+1. Set up your Python environment as described in [Getting started](../getting_started.md).
 2. Run all commands from the `object_detection/` folder:
 
    ```bash
@@ -32,7 +32,7 @@ For PyTorch, always set `model.framework: torch`. Without it, an `.onnx` `model_
 
 Ultralytics models (`yolov8n`, `yolov11n`, `yolo26n`, `yolov5u`) are not trained here: use them for evaluation, quantization, and deployment with `model_path`, as in [evaluation_yolo26n_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/object_detection/config_file_examples/evaluation_yolo26n_config.yaml).
 
-The available models, their accuracy, and their footprints are listed in the [TensorFlow](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/object_detection_docs/models_tf.md) and [PyTorch](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/object_detection_docs/models_torch.md) model guides.
+The available models, their accuracy, and their footprints are listed in the [TensorFlow](../docs/object_detection_docs/models_tf.md) and [PyTorch](../docs/object_detection_docs/models_torch.md) model guides.
 
 ### How a run works
 
@@ -72,7 +72,7 @@ my_dataset/
 
 If no validation set is given, `validation_split` (default `0.2`) of the training set is used for validation. If no test set is given, the validation set is used for evaluation.
 
-The annotations are read directly in their original format; no conversion step is needed. See [How to prepare my own dataset](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/tutorials/how_to_prepare_my_own_od_dataset.md) and the [Datasets guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/object_detection_docs/datasets.md) for all options.
+The annotations are read directly in their original format; no conversion step is needed. See [How to prepare my own dataset](../docs/tutorials/how_to_prepare_my_own_od_dataset.md) and the [Datasets guide](../docs/object_detection_docs/datasets.md) for all options.
 
 ## 1. Train a model
 
@@ -140,7 +140,7 @@ torchrun --standalone --nproc_per_node=4 stm32ai_main.py --config-path ./config_
 
 The `.pth` checkpoints and the exported `.onnx` model are saved in `experiments_outputs/<date_time>/<general.saved_models_dir>/`. The example trains for 300 epochs; reduce `training.epochs` for a first experiment.
 
-More options, such as data augmentation, learning-rate schedules, and resuming a training, are described in the [TensorFlow](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/object_detection_docs/training_tf.md) and [PyTorch](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/object_detection_docs/training_torch.md) training guides.
+More options, such as data augmentation, learning-rate schedules, and resuming a training, are described in the [TensorFlow](../docs/object_detection_docs/training_tf.md) and [PyTorch](../docs/object_detection_docs/training_torch.md) training guides.
 
 ## 2. Evaluate a model
 
@@ -180,7 +180,7 @@ model:
 python stm32ai_main.py --config-path ./config_file_examples_pt/yolod/st_yolodv2_pt/ --config-name evaluation_config.yaml
 ```
 
-To run a quantized model on the STM32N6 board instead of the host, set `evaluation.target: stedgeai_n6`; see the [Evaluation guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/object_detection_docs/evaluation.md).
+To run a quantized model on the STM32N6 board instead of the host, set `evaluation.target: stedgeai_n6`; see the [Evaluation guide](../docs/object_detection_docs/evaluation.md).
 
 ## 3. Quantize a model
 
@@ -219,7 +219,7 @@ python stm32ai_main.py --config-path ./config_file_examples_pt/yolod/st_yolodv2_
 
 The `onnx_quantizer` saves a QDQ `.onnx` model to `experiments_outputs/<date_time>/quantized_models/`.
 
-If no calibration images are available, the model is quantized with random data. Its accuracy is meaningless, but it can be used to estimate the footprints on target. Mixed precision, Qmn, and AdaQuant are described in the [Quantization guide](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/object_detection_docs/quantization.md).
+If no calibration images are available, the model is quantized with random data. Its accuracy is meaningless, but it can be used to estimate the footprints on target. Mixed precision, Qmn, and AdaQuant are described in the [Quantization guide](../docs/object_detection_docs/quantization.md).
 
 ## 4. Run several steps at once
 
@@ -230,7 +230,7 @@ python stm32ai_main.py --config-path ./config_file_examples/ --config-name chain
 python stm32ai_main.py --config-path ./config_file_examples_pt/yolod/st_yolodv2_pt/ --config-name chain_tqe_config.yaml  # PyTorch
 ```
 
-`chain_eqe` evaluates a float model, quantizes it, and evaluates the quantized model, so you can compare their accuracy in one run. To fine-tune a model from the zoo on your own data, see [How to fine-tune a model on my own dataset](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/tutorials/how_to_finetune_a_model_zoo_model_on_my_own_dataset_od.md).
+`chain_eqe` evaluates a float model, quantizes it, and evaluates the quantized model, so you can compare their accuracy in one run. To fine-tune a model from the zoo on your own data, see [How to fine-tune a model on my own dataset](../docs/tutorials/how_to_finetune_a_model_zoo_model_on_my_own_dataset_od.md).
 
 ## Operation modes
 
@@ -251,17 +251,17 @@ The `operation_mode` attribute defines the service you want to run. In the names
 | `chain_eqeb`   | Sequentially: evaluation of a float model,  quantization, evaluation of quantized model, benchmarking of quantized model |
 | `chain_qd`     | Sequentially: quantization of a float model, deployment of quantized model |
 
-See the [Benchmarking](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/object_detection_docs/benchmarking.md), [Prediction](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/object_detection_docs/prediction.md), and [Deployment](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/docs/object_detection_docs/deployment.md) guides for the other services.
+See the [Benchmarking](../docs/object_detection_docs/benchmarking.md), [Prediction](../docs/object_detection_docs/prediction.md), and [Deployment](../docs/object_detection_docs/deployment.md) guides for the other services.
 
 ```{toctree}
 :maxdepth: 1
 
-Models <object_detection/models>
-Training <object_detection/training>
-Evaluation <object_detection/evaluation>
-Quantization <object_detection/quantization>
-Benchmarking <object_detection/benchmarking>
-Prediction <object_detection/prediction>
-Deployment <object_detection/deployment>
-Datasets <object_detection/datasets>
+Models <../docs/object_detection_docs/models>
+Training <../docs/object_detection_docs/training>
+Evaluation <../docs/object_detection_docs/evaluation>
+Quantization <../docs/object_detection_docs/quantization>
+Benchmarking <../docs/object_detection_docs/benchmarking>
+Prediction <../docs/object_detection_docs/prediction>
+Deployment <../docs/object_detection_docs/deployment>
+Datasets <../docs/object_detection_docs/datasets>
 ```

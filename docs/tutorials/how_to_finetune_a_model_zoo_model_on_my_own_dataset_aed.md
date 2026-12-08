@@ -4,7 +4,7 @@ With ST Model Zoo, you can easily pick an already pretrained model and finetune 
 
 ## Pick a pretrained model
 
-A choice of model architectures pretrained on multiple datasets can be found [here](https://github.com/STMicroelectronics/stm32ai-modelzoo/tree/main/audio_event_detection).
+A choice of model architectures pretrained on multiple datasets can be found in the [ST Edge AI Model Explorer](https://edgeai.st.com/model-explorer/models).
 
 ## Operation modes
 
@@ -281,9 +281,7 @@ hydra:
 
 You can look at user_config.yaml examples for any operation mode [here](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/tree/main/audio_event_detection/config_file_examples)
 
-You can also look at the configuration files used to obtain the pretrained yamnet available in the ST Model Zoo:
-- [FSD50K pretrained yamnet yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo/blob/main/audio_event_detection/yamnet/ST_pretrainedmodel_public_dataset/fsd50k/yamnet_256_64x96_tl/without_unknown_class/yamnet_256_64x96_tl_config.yaml)
-- [ESC-10 pretrained yamnet yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo/blob/main/audio_event_detection/yamnet/ST_pretrainedmodel_public_dataset/esc10/yamnet_256_64x96_tl/yamnet_256_64x96_tl_config.yaml)
+You can also look at the configuration files available in the [ST Edge AI Model explorer](https://edgeai.st.com/model-explorer/models) used to obtain the pretrained models.
 
 ## Run the script
 

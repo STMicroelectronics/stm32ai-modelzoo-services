@@ -34,7 +34,7 @@ From the `human_activity_recognition/` directory:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name evaluation_config.yaml
 ```
 
-To use `user_config.yaml`, run `python stm32ai_main.py`.
+To use [`user_config.yaml`](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/human_activity_recognition/user_config.yaml), run `python stm32ai_main.py`.
 
 ## 3. Review results
 

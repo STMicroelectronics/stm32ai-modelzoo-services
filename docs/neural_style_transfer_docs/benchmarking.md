@@ -4,6 +4,6 @@ Neural Style Transfer model benchmarking supports Keras, TFLite, and ONNX models
 
 Ready-to-use YAML examples are available in the Neural Style Transfer configuration directory:
 
-- [Benchmarking configuration](../../neural_style_transfer/config_file_examples/benchmarking_config.yaml)
+- [Benchmarking configuration](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/neural_style_transfer/config_file_examples/benchmarking_config.yaml)
 
 Update the configuration for your model and target, then follow the common guide to run benchmarking.

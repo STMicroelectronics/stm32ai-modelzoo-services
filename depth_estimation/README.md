@@ -18,8 +18,8 @@ Minimal example YAML files for prediction and benchmarking are available in [con
 
 ```{toctree}
 :maxdepth: 1
-Models <depth_estimation/models>
-Benchmarking <depth_estimation/benchmarking>
-Prediction <depth_estimation/prediction>
+Models <../docs/depth_estimation_docs/models>
+Benchmarking <../docs/depth_estimation_docs/benchmarking>
+Prediction <../docs/depth_estimation_docs/prediction>
 
 ```

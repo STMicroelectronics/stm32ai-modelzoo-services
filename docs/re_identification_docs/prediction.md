@@ -4,7 +4,7 @@ Our prediction service is a simple and efficient tool that allows users to uploa
 
 ## 1. Configure the YAML file
 
-To use the prediction service, users must fill in the 'prediction' section of the [user_config.yaml](../../re_identification/user_config.yaml) file like the [prediction_config.yaml](../../re_identification/config_file_examples/prediction_config.yaml) or as shown in the example below:
+To use the prediction service, users must fill in the 'prediction' section of the [user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/re_identification/user_config.yaml) file like the [prediction_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/re_identification/config_file_examples/prediction_config.yaml) or as shown in the example below:
 
 ```yaml
 model:
@@ -66,12 +66,12 @@ mlflow:
 
 ## 2. Launch the Prediction
 
-If you chose to modify the [user_config.yaml](../../re_identification/user_config.yaml), you can evaluate the model by running the following command from the UC folder:
+If you chose to modify the [user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/re_identification/user_config.yaml), you can evaluate the model by running the following command from the UC folder:
 
 ```bash
 python stm32ai_main.py 
 ```
-If you chose to update the [prediction_config.yaml](../../re_identification/config_file_examples/prediction_config.yaml) and use it, then run the following command from the UC folder:
+If you chose to update the [prediction_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/re_identification/config_file_examples/prediction_config.yaml) and use it, then run the following command from the UC folder:
 
 ```bash
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name prediction_config.yaml

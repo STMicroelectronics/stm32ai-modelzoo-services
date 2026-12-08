@@ -57,7 +57,7 @@ From `time_series_classification/`, run:
 python stm32ai_main.py --config-path ./config_file_examples/ --config-name training_config.yaml
 ```
 
-To run `user_config.yaml`, use `python stm32ai_main.py`. Experiment output is written under `experiments_outputs/<date_time>/`.
+To run [`user_config.yaml`](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_classification/user_config.yaml), use `python stm32ai_main.py`. Experiment output is written under `experiments_outputs/<date_time>/`.
 
 ## 4. Review and resume training
 

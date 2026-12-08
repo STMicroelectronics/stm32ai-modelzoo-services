@@ -28,12 +28,12 @@ Remember that minimalistic yaml files are available [here](./config_file_example
 ```{toctree}
 :maxdepth: 1
 
-Training <re_identification/training>
-Evaluation <re_identification/evaluation>
-Quantization <re_identification/quantization>
-Prediction <re_identification/prediction>
-Benchmarking <re_identification/benchmarking>
-Deployment <re_identification/deployment>
-Models <re_identification/models>
-Datasets <re_identification/datasets>
+Training <../docs/re_identification_docs/training>
+Evaluation <../docs/re_identification_docs/evaluation>
+Quantization <../docs/re_identification_docs/quantization>
+Prediction <../docs/re_identification_docs/prediction>
+Benchmarking <../docs/re_identification_docs/benchmarking>
+Deployment <../docs/re_identification_docs/deployment>
+Models <../docs/re_identification_docs/models>
+Datasets <../docs/re_identification_docs/datasets>
 ```

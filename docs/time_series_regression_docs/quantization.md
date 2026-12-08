@@ -12,8 +12,8 @@ For advanced ONNX modes—including tensor inspection, mixed-precision quantizat
 
 Time Series Regression YAML examples are available in the public repository:
 
-- **Standard quantization:** [standard quantization](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/tsai_adapter/config_file_examples/quantization_config.yaml)
-- **Chained services including quantization:** [chain_eqe](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/tsai_adapter/config_file_examples/chain_eqe_config.yaml), [chain_eqeb](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/tsai_adapter/config_file_examples/chain_eqeb_config.yaml), [chain_qb](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/tsai_adapter/config_file_examples/chain_qb_config.yaml), [chain_qd](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/tsai_adapter/config_file_examples/chain_qd_config.yaml), [chain_tqe](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/tsai_adapter/config_file_examples/chain_tqe_config.yaml) and [chain_tqeb](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/tsai_adapter/config_file_examples/chain_tqeb_config.yaml).
+- **Standard quantization:** [quantization_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/config_file_examples/quantization_config.yaml)
+- **Chained services including quantization:** [chain_eqe](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/config_file_examples/chain_eqe_config.yaml), [chain_eqeb](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/config_file_examples/chain_eqeb_config.yaml), [chain_qb](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/config_file_examples/chain_qb_config.yaml), [chain_tqe](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/config_file_examples/chain_tqe_config.yaml), and [chain_tbqeb](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/config_file_examples/chain_tbqeb_config.yaml).
 - **User configuration:** [user_config.yaml](https://github.com/STMicroelectronics/stm32ai-modelzoo-services/blob/main/time_series_regression/user_config.yaml)
 
 ## 1. Configuration
@@ -50,7 +50,7 @@ The output filename follows the naming convention produced by `get_full_model_pa
 - `<precision>` = `w8a8_ptq`, `w8a16_ptq`, `w8a16_ptq_qmn`, etc. (derived from `quantization` settings)
 - The same file is used automatically by subsequent services in chained modes (e.g. `chain_eqeb`).
 
-## 5. Accuracy comparison
+## 4. Accuracy comparison
 
 To compare float vs quantized model accuracy, use a chained mode that evaluates both:
 
